@@ -1,5 +1,6 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router } from '@inertiajs/react';
+import { useState } from 'react';
 
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 
@@ -11,6 +12,7 @@ function fmtTime(value) {
 }
 
 export default function Room({ room }) {
+    const [round, setRound] = useState(0);
     const url = 'https://meet.jit.si/' + room.code;
     const name = encodeURIComponent(JSON.stringify(room.me));
     const embed = url + '#userInfo.displayName=' + name + '&config.prejoinPageEnabled=false';
@@ -37,6 +39,7 @@ export default function Room({ room }) {
                         Scheduled {fmtTime(room.start)} to {fmtTime(room.end)} &middot; Started at {started}
                     </div>
                     <div className="flex gap-3">
+                        <button type="button" onClick={() => setRound((n) => n + 1)} className="rounded-xl border-[1.5px] border-black bg-white px-4 py-2 hover:opacity-80">Rejoin video</button>
                         <a href={url} target="_blank" rel="noreferrer" className="rounded-xl border-[1.5px] border-black bg-white px-4 py-2 hover:opacity-80">Open in new window</a>
                         {room.can_end && (
                             <button type="button" onClick={end} className="rounded-xl border-[1.5px] border-red-700 bg-white px-4 py-2 text-red-700 hover:opacity-80">End session</button>
@@ -44,9 +47,9 @@ export default function Room({ room }) {
                     </div>
                 </div>
                 <div className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-black">
-                    <iframe title="Online class" src={embed} allow="camera; microphone; fullscreen; display-capture; autoplay" className="h-[70vh] w-full" />
+                    <iframe key={round} title="Online class" src={embed} allow="camera; microphone; fullscreen; display-capture; autoplay" className="h-[70vh] w-full" />
                 </div>
-                <p className="text-sm text-gray-700">If the video stops or does not load, press Open in new window. Allow the camera and microphone when your browser asks.</p>
+                <p className="text-sm text-gray-700">The free video server disconnects embedded calls after about 5 minutes. Press Rejoin video to reconnect. Allow the camera and microphone when your browser asks.</p>
             </div>
         </AuthenticatedLayout>
     );

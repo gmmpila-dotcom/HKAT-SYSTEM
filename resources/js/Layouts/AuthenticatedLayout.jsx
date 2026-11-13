@@ -95,7 +95,7 @@ export default function AuthenticatedLayout({ header, children }) {
 
     return (
         <div className="min-h-screen bg-white">
-            <aside className="group fixed inset-y-0 left-0 z-40 flex w-[72px] flex-col overflow-hidden border-r-[1.5px] border-black bg-[#B3DFDF] transition-all duration-200 hover:w-64">
+            <aside className="group fixed inset-y-0 left-0 z-40 hidden w-[72px] flex-col md:flex overflow-hidden border-r-[1.5px] border-black bg-[#B3DFDF] transition-all duration-200 hover:w-64">
                 <Link href="/" className="flex h-[72px] shrink-0 items-center gap-3 border-b border-black/20 px-3">
                     <Logo className="h-11 w-11 shrink-0" />
                     <span className="whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100">
@@ -124,8 +124,8 @@ export default function AuthenticatedLayout({ header, children }) {
                 </nav>
             </aside>
 
-            <div className="pl-[72px]">
-                <header className="flex items-start justify-between gap-4 px-6 pt-6 sm:px-8">
+            <div className="pb-20 md:pb-0 md:pl-[72px]">
+                <header className="flex items-start justify-between gap-3 px-4 pt-4 sm:gap-4 sm:px-8 sm:pt-6">
                     <div className="min-w-0 flex-1">
                         {header ?? (
                             <h1 className="text-2xl font-bold text-gray-900" style={headingFont}>
@@ -178,6 +178,22 @@ export default function AuthenticatedLayout({ header, children }) {
                 </header>
 
                 <main>{children}</main>
+
+                <nav className="fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t-[1.5px] border-black bg-[#B3DFDF] md:hidden">
+                    {links.map((link) => {
+                        const active = route().current(link.match);
+                        return (
+                            <Link
+                                key={link.label}
+                                href={route(link.href)}
+                                className={'flex min-w-[68px] flex-1 flex-col items-center gap-0.5 px-2 py-2 text-[11px] text-[#1c1c1c] ' + (active ? 'bg-[#EAF1D1]' : '')}
+                            >
+                                <Icon name={link.icon} className="h-6 w-6" />
+                                <span className="whitespace-nowrap">{link.label}</span>
+                            </Link>
+                        );
+                    })}
+                </nav>
             </div>
         </div>
     );
