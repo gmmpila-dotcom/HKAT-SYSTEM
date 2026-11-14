@@ -38,6 +38,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/admin/sessions/{session}/assign', [\App\Http\Controllers\Admin\AutoAssignController::class, 'assign'])->name('admin.sessions.assign');
     Route::get('/admin/reports/overview', [\App\Http\Controllers\Admin\ReportOverviewController::class, 'index'])->name('admin.reports.overview');
     Route::patch('/admin/tutors/{tutorProfile}', [\App\Http\Controllers\Admin\TutorDirectoryController::class, 'update'])->name('admin.tutors.update');
+    Route::put('/admin/tutors/{tutorProfile}/availability', [\App\Http\Controllers\Admin\TutorAvailabilityController::class, 'update'])->name('admin.tutors.availability.update');
     Route::put('/admin/tutor-rates/{user}', [\App\Http\Controllers\Admin\TutorRateController::class, 'update'])->name('admin.tutor-rates.update');
     Route::delete('/admin/tutor-rates/{user}', [\App\Http\Controllers\Admin\TutorRateController::class, 'destroy'])->name('admin.tutor-rates.destroy');
     Route::patch('/admin/payments/{payment}/mark-cash', [\App\Http\Controllers\Admin\CashPaymentController::class, 'store'])->name('admin.payments.cash');
@@ -82,6 +83,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/parent/gallery', [\App\Http\Controllers\Parent\GalleryController::class, 'index'])->name('parent.gallery.index');
     Route::get('/online/{session}', [\App\Http\Controllers\OnlineSessionController::class, 'show'])->name('online.show');
     Route::post('/online/{session}/end', [\App\Http\Controllers\OnlineSessionController::class, 'end'])->name('online.end');
+    Route::post('/sessions/{session}/start', [\App\Http\Controllers\SessionProgressController::class, 'start'])->name('sessions.start');
+    Route::post('/sessions/{session}/finish', [\App\Http\Controllers\SessionProgressController::class, 'finish'])->name('sessions.finish');
     Route::post('/parent/payments/{payment}/tip', [\App\Http\Controllers\Parent\PaymentFlowController::class, 'tip'])->name('parent.payments.tip');
     Route::post('/parent/payments/{payment}/demo-pay', [\App\Http\Controllers\Parent\PaymentFlowController::class, 'demoPay'])->name('parent.payments.demo');
     Route::patch('/parent/payment-method', [\App\Http\Controllers\Parent\PaymentFlowController::class, 'method'])->name('parent.payment-method.update');

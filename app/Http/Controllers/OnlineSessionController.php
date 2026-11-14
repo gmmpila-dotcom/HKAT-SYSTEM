@@ -83,7 +83,7 @@ class OnlineSessionController extends Controller
         }
 
         if (! $session->ended_at) {
-            DB::table('tutoring_sessions')->where('id', $session->id)->update(['ended_at' => now(), 'updated_at' => now()]);
+            DB::table('tutoring_sessions')->where('id', $session->id)->update(['ended_at' => now(), 'status' => 'completed', 'updated_at' => now()]);
         }
 
         $home = match ($user->role) {

@@ -66,6 +66,7 @@ class TutorDirectoryController extends Controller
 
                 return [
                     'id' => $p->id,
+                'weekly_hours' => (is_array($p->availability ?? null) ? $p->availability : (json_decode((string) ($p->availability ?? ''), true) ?: [])),
                     'name' => $p->user->name,
                     'email' => $p->user->email,
                     'photo' => $p->photo_path,

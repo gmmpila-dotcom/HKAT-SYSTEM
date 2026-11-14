@@ -39,6 +39,7 @@ const ICONS = {
     person: (<><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></>),
     bell: (<><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
     mail: (<><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3.5 7l8.5 6 8.5-6" /></>),
+    logout: (<><path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" /><path d="M16 8l4 4-4 4M20 12H9" /></>),
     settings: (<><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>),
 };
 
@@ -122,6 +123,18 @@ export default function AuthenticatedLayout({ header, children }) {
                         );
                     })}
                 </nav>
+
+                <div className="mt-auto px-3 pb-6">
+                    <Link
+                        method="post"
+                        href={route('logout')}
+                        as="button"
+                        className="flex w-full items-center gap-4 whitespace-nowrap rounded-2xl px-3 py-3 text-lg text-[#1c1c1c] transition-colors hover:bg-white/40"
+                    >
+                        <Icon name="logout" className="h-7 w-7 shrink-0" />
+                        <span className="opacity-0 transition-opacity group-hover:opacity-100">Log out</span>
+                    </Link>
+                </div>
             </aside>
 
             <div className="pb-20 md:pb-0 md:pl-[72px]">
@@ -146,8 +159,7 @@ export default function AuthenticatedLayout({ header, children }) {
                         <div className="relative">
                             <button
                                 type="button"
-                                onClick={() => setMenuOpen((open) => !open)}
-                                className="flex items-center gap-2 rounded-2xl border-[1.5px] border-black/60 bg-white px-3 py-1.5 text-left"
+                                className="flex items-center gap-2 rounded-2xl border-[1.5px] border-black/60 bg-white px-3 py-1.5 text-left cursor-default"
                             >
                                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#8FB27A] text-sm font-bold text-white">
                                     {(user.name ?? '?').charAt(0).toUpperCase()}
@@ -157,22 +169,6 @@ export default function AuthenticatedLayout({ header, children }) {
                                     <span className="inline-block rounded-full bg-[#EAF1D1] px-2 text-xs capitalize text-gray-700">{role}</span>
                                 </span>
                             </button>
-
-                            {menuOpen && (
-                                <div className="absolute right-0 z-50 mt-2 w-48 rounded-2xl border-[1.5px] border-black bg-white p-2 shadow-lg">
-                                    <Link href={route('profile.edit')} className="block rounded-xl px-3 py-2 text-sm hover:bg-[#EAF1D1]">
-                                        Settings
-                                    </Link>
-                                    <Link
-                                        method="post"
-                                        href={route('logout')}
-                                        as="button"
-                                        className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-[#EAF1D1]"
-                                    >
-                                        Log out
-                                    </Link>
-                                </div>
-                            )}
                         </div>
                     </div>
                 </header>
@@ -193,6 +189,15 @@ export default function AuthenticatedLayout({ header, children }) {
                             </Link>
                         );
                     })}
+                    <Link
+                        method="post"
+                        href={route('logout')}
+                        as="button"
+                        className="flex min-w-[68px] flex-1 flex-col items-center gap-0.5 px-2 py-2 text-[11px] text-[#1c1c1c]"
+                    >
+                        <Icon name="logout" className="h-6 w-6" />
+                        <span className="whitespace-nowrap">Log out</span>
+                    </Link>
                 </nav>
             </div>
         </div>

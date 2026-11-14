@@ -198,10 +198,7 @@ export default function Landing() {
             </div>
 
             <div className="relative flex justify-center">
-              <PhotoPlaceholder
-                label="child painting photo"
-                className="w-[380px] h-[320px] rounded-[45%_55%_60%_40%/50%_45%_55%_50%] shadow-lg"
-              />
+              <img src="/images/landing-hero.jpg" alt="Children showing their pumpkin paintings" className="w-[380px] h-[320px] object-cover rounded-[45%_55%_60%_40%/50%_45%_55%_50%] shadow-lg" />
             </div>
           </div>
         </section>

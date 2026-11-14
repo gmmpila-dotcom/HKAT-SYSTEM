@@ -1,4 +1,5 @@
 import JoinButton from '@/Components/JoinButton';
+import SessionProgress from '@/Components/SessionProgress';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
@@ -130,7 +131,7 @@ function SessionRow({ session, onDetails }) {
 
             <div className="flex items-center gap-2">
                 <span className="rounded-full border-[1.5px] border-black bg-white px-4 py-1 text-sm">{label}</span>
-                <JoinButton session={session} />
+                <JoinButton session={session} /> <SessionProgress session={session} />
                 <button
                     type="button"
                     onClick={() => onDetails(session)}

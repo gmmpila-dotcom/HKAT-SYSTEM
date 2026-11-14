@@ -17,7 +17,6 @@ const ART_SUBJECTS = ['Drawing', 'Painting'];
 
 const LENGTHS = [
     { value: '1', label: '1 hour' },
-    { value: '1.5', label: '1.5 hours' },
     { value: '2', label: '2 hours' },
 ];
 
