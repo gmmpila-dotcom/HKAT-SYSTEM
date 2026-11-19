@@ -1,3 +1,4 @@
+import { teacherName } from '@/utils/teacherName';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
@@ -28,7 +29,7 @@ export default function Room({ room }) {
             header={
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900" style={FONT_HEAD}>Online class</h1>
-                    <p className="text-lg text-gray-800">{room.subject} &middot; {room.student} with {room.tutor}</p>
+                    <p className="text-lg text-gray-800">{room.subject} &middot; {room.student} with {teacherName(room.tutor)}</p>
                 </div>
             }
         >

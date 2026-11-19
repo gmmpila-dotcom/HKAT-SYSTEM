@@ -1,3 +1,4 @@
+import { teacherName } from '@/utils/teacherName';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
@@ -106,7 +107,7 @@ function TutorCard({ tutor, selected, unavailable, onSelect }) {
                     <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-[#006B6B] text-xl font-bold text-white">{initials}</div>
                 )}
                 <div className="min-w-0">
-                    <div className="text-xl leading-snug" style={FONT_HEAD}>{tutor.name}</div>
+                    <div className="text-xl leading-snug" style={FONT_HEAD}>{teacherName(tutor.name)}</div>
                     {tutor.credential && <div className="text-sm text-gray-700">Verified tutor</div>}
                     <div className="mt-1 text-sm">
                         {tutor.rating ? '\u2605 ' + tutor.rating + ' (' + tutor.review_count + ')' : 'No reviews yet'}
@@ -446,7 +447,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
 
                 <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF] p-6">
                     <div className="space-y-2 text-lg">
-                        <Row label="Tutor" value={selectedTutor ? selectedTutor.name : '-'} />
+                        <Row label="Tutor" value={selectedTutor ? teacherName(selectedTutor.name) : '-'} />
                         <Row
                             label="Session"
                             value={data.session_date && data.start_time ? fmtDay(data.session_date) + ' - ' + fmtTime(data.start_time) + ' to ' + fmtTime(endTime) : '-'}
@@ -465,7 +466,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                     if (custom.program) {
                         return (
                             <div className="mt-4 rounded-2xl border border-black bg-[#EAF1D1] p-4 text-sm">
-                                <div className="mb-2 text-lg font-semibold">Rates for {selectedTutor.name}</div>
+                                <div className="mb-2 text-lg font-semibold">Rates for {teacherName(selectedTutor.name)}</div>
                                 {Object.entries(custom.program).map(([name, p]) => (
                                     <div key={name} className="flex justify-between border-t border-black/30 py-1">
                                         <span>{name}</span>
@@ -485,7 +486,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                     const home = custom.home !== undefined && custom.home !== null ? custom.home : std.home_minimum_per_hour;
                     return (
                         <div className="mt-4 rounded-2xl border border-black bg-[#EAF1D1] p-4 text-sm">
-                            <div className="mb-2 text-lg font-semibold">Rates for {selectedTutor.name}</div>
+                            <div className="mb-2 text-lg font-semibold">Rates for {teacherName(selectedTutor.name)}</div>
                             {academic && std.bands.map((band) => (
                                 <div key={band.min} className="flex justify-between border-t border-black/30 py-1">
                                     <span>Grades {band.min}&ndash;{band.max}</span>

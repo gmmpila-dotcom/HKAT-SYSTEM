@@ -1,3 +1,4 @@
+import { teacherName } from '@/utils/teacherName';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
@@ -21,7 +22,7 @@ export default function Show({ conversation }) {
     const { data, setData, post, processing, reset, errors } = useForm({ body: '' });
     const bottom = useRef(null);
     const messages = conversation.messages || [];
-    const otherPerson = user.id === conversation.parent_id ? conversation.tutor?.name : conversation.parent?.name;
+    const otherPerson = user.id === conversation.parent_id ? teacherName(conversation.tutor?.name) : conversation.parent?.name;
 
     useEffect(() => {
         bottom.current?.scrollIntoView({ block: 'end' });

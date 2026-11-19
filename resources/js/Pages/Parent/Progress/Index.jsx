@@ -1,3 +1,4 @@
+import { teacherName } from '@/utils/teacherName';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link } from '@inertiajs/react';
 
@@ -23,11 +24,12 @@ function buildCourses(sessions, notes) {
         .forEach((s) => {
             const key = s.subject + '|' + s.tutor_id;
             if (!map.has(key)) {
-                map.set(key, { key, subject: s.subject, tutor: s.tutor, tutorId: s.tutor_id, total: 0, completed: 0 });
+                map.set(key, { key, subject: s.subject, tutor: s.tutor, tutorId: s.tutor_id, total: 0, completed: 0, running: false });
             }
             const course = map.get(key);
             course.total += 1;
             if (s.status === 'completed') course.completed += 1;
+        if (s.started_at && !s.ended_at && s.status !== 'completed') course.running = true;
         });
 
     return Array.from(map.values()).map((course) => ({
@@ -65,8 +67,8 @@ function CheckIcon() {
 }
 
 function CourseCard({ course }) {
-    const state = course.completed >= course.total ? 'Completed' : course.completed === 0 ? 'Not started' : 'In progress';
-    const tutorName = course.tutor ? course.tutor.name : 'your tutor';
+    const state = course.completed >= course.total ? 'Completed' : (course.running || course.completed > 0) ? 'In progress' : 'Not started';
+    const tutorName = course.tutor ? teacherName(course.tutor.name) : 'your tutor';
 
     return (
         <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF]">
@@ -95,7 +97,7 @@ function CourseCard({ course }) {
                 {course.notes.map((note) => (
                     <div key={note.id} className="rounded-2xl bg-[#EAF1D1] p-4">
                         <p className="text-gray-900">{note.note}</p>
-                        <p className="mt-1 text-sm text-gray-700">&mdash; {note.tutor ? note.tutor.name : 'Tutor'}, {shortDate(note.created_at)}</p>
+                        <p className="mt-1 text-sm text-gray-700">&mdash; {note.tutor ? teacherName(note.tutor.name) : 'Tutor'}, {shortDate(note.created_at)}</p>
                     </div>
                 ))}
             </div>
@@ -116,7 +118,7 @@ function Milestones({ done }) {
                 <div key={s.id} className="flex items-center gap-3 border-b border-black/30 px-6 py-4 last:border-b-0">
                     <CheckIcon />
                     <div>
-                        <div className="text-lg">Completed {s.subject}{s.tutor ? ' with ' + s.tutor.name : ''}</div>
+                        <div className="text-lg">Completed {s.subject}{s.tutor ? ' with ' + teacherName(s.tutor.name) : ''}</div>
                         <div className="text-gray-700">{monthYear(s.session_date)}</div>
                     </div>
                 </div>

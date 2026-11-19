@@ -15,18 +15,26 @@ import { Head, Link, useForm } from '@inertiajs/react';
  */
 
 function Logo({ className = 'h-16 w-16' }) {
-  return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <ellipse cx="50" cy="28" rx="16" ry="22" fill="#F4A6A6" transform="rotate(-20 50 50)" />
-      <ellipse cx="72" cy="50" rx="16" ry="22" fill="#F2A878" transform="rotate(20 50 50)" />
-      <ellipse cx="50" cy="72" rx="16" ry="22" fill="#A8D8B9" transform="rotate(-20 50 50)" />
-      <ellipse cx="28" cy="50" rx="16" ry="22" fill="#8FD3D9" transform="rotate(20 50 50)" />
-      <circle cx="50" cy="50" r="17" fill="#FFD95B" />
-      <circle cx="44" cy="47" r="2" fill="#2b2b2b" />
-      <circle cx="56" cy="47" r="2" fill="#2b2b2b" />
-      <path d="M43 55 Q50 61 57 55" stroke="#2b2b2b" strokeWidth="2" fill="none" strokeLinecap="round" />
-    </svg>
-  );
+    const petals = 10;
+    return (
+        <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+            {Array.from({ length: petals }).map((_, i) => (
+                <ellipse
+                    key={i}
+                    cx="50"
+                    cy="22"
+                    rx="10"
+                    ry="20"
+                    fill={'hsl(' + (360 / petals) * i + ', 75%, 58%)'}
+                    transform={'rotate(' + (360 / petals) * i + ' 50 50)'}
+                />
+            ))}
+            <circle cx="50" cy="50" r="18" fill="#FFD23F" />
+            <circle cx="43" cy="47" r="2.2" fill="#2b2b2b" />
+            <circle cx="57" cy="47" r="2.2" fill="#2b2b2b" />
+            <path d="M42 55 Q50 62 58 55" stroke="#2b2b2b" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        </svg>
+    );
 }
 
 function EyeIcon({ open }) {
@@ -99,8 +107,7 @@ export default function Login({ status, canResetPassword }) {
       <div className="flex items-center gap-3 mb-8">
         <Logo />
         <div className="font-display leading-tight">
-          <p className="font-bold text-2xl">Happy Kid</p>
-          <p className="text-base">Arts &amp; Tutorials</p>
+          <p className="text-xl font-bold" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>Happy Kid Arts and Tutorials</p>
         </div>
       </div>
 
@@ -164,7 +171,13 @@ export default function Login({ status, canResetPassword }) {
               LOG IN
             </button>
           </div>
-        </form>
+                            <p className="pt-2 text-center text-sm">
+                        Don't have an account?{' '}
+                        <Link href={route('register')} className="font-semibold text-[#5fb3b3] hover:underline">
+                            Sign up
+                        </Link>
+                    </p>
+                </form>
       </div>
 
       <style>{`

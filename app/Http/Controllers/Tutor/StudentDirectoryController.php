@@ -33,6 +33,22 @@ class StudentDirectoryController extends Controller
 
                 return [
                     'id' => $student->id,
+                'session' => (function () use ($student) {
+                    $live = $student->sessions->where('status', 'confirmed')->sortBy(fn ($s) => substr((string) $s->session_date, 0, 10).$s->start_time)->first();
+                    $s = $live ?: $student->sessions->where('status', 'completed')->sortByDesc(fn ($s) => substr((string) $s->session_date, 0, 10).$s->start_time)->first();
+
+                    return $s ? [
+                        'id' => $s->id,
+                        'status' => $s->status,
+                        'location_type' => $s->location_type,
+                        'session_date' => substr((string) $s->session_date, 0, 10),
+                        'start_time' => $s->start_time,
+                        'end_time' => $s->end_time,
+                        'room_code' => $s->room_code,
+                        'started_at' => $s->started_at,
+                        'ended_at' => $s->ended_at,
+                    ] : null;
+                })(),
                     'student_name' => $student->student_name,
                     'grade_level' => $student->grade_level,
                     'subjects' => $student->sessions->pluck('subject')->unique()->values()->all(),

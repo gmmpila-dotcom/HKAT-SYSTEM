@@ -1,3 +1,4 @@
+import { teacherName } from '@/utils/teacherName';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
@@ -275,7 +276,7 @@ function CheckoutModal({ payment, method, busy, error, onBack, onPay }) {
 function SuccessModal({ payment, onDone }) {
     const s = payment.session || {};
     const rows = [
-        ['Tutor', (s.tutor && s.tutor.name) || '-'],
+        ['Tutor', (s.tutor && s.tutor.name ? teacherName(s.tutor.name) : '-')],
         ['Service', serviceText(payment)],
         ['Date & Time', formatDate(s.session_date) + DOT + fmtTime(s.start_time)],
         ['Transaction ID', payment.transaction_reference || '-'],

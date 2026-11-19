@@ -1,3 +1,4 @@
+import { teacherName } from '@/utils/teacherName';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
@@ -26,7 +27,7 @@ export default function Index({ conversations = [] }) {
     const rows = conversations
         .map((conversation) => ({
             conversation,
-            person: user.id === conversation.parent_id ? conversation.tutor?.name : conversation.parent?.name,
+            person: user.id === conversation.parent_id ? teacherName(conversation.tutor?.name) : conversation.parent?.name,
         }))
         .filter(({ conversation, person }) =>
             ((person || '') + ' ' + (conversation.session?.subject || '')).toLowerCase().includes(needle));

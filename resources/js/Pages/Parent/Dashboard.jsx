@@ -1,3 +1,4 @@
+import { teacherName } from '@/utils/teacherName';
 import JoinButton from '@/Components/JoinButton';
 import SessionProgress from '@/Components/SessionProgress';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -112,7 +113,7 @@ function SessionRow({ session, onDetails }) {
             <div className="min-w-0 flex-1">
                 <div className="text-lg leading-snug">{session.subject}</div>
                 <div className="text-sm text-gray-800">
-                    {fmtTime(session.start_time)} - {fmtTime(session.end_time)} &middot; {session.tutor?.name || 'Tutor'}
+                    {fmtTime(session.start_time)} - {fmtTime(session.end_time)} &middot; {(session.tutor?.name ? teacherName(session.tutor.name) : 'Tutor')}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                     <Badge className={STATUS_STYLES[session.status] || STATUS_STYLES.pending}>{session.status}</Badge>
@@ -169,7 +170,7 @@ function SessionModal({ session, onClose }) {
                         <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-[#006B6B] text-xl font-bold text-white">{initials}</div>
                     )}
                     <div className="min-w-0 flex-1 text-sm text-gray-800">
-                        <div className="text-lg font-semibold text-gray-900">{tutor.name}</div>
+                        <div className="text-lg font-semibold text-gray-900">{teacherName(tutor.name)}</div>
                         <div>{label}</div>
                         <div>{fmtTime(session.start_time)} - {fmtTime(session.end_time)}</div>
                         <div>{fullDate(session.session_date)}</div>
@@ -273,7 +274,7 @@ export default function Dashboard({ sessions = [], students = [], flashStatus })
         ? studentName + ' has ' + thisWeek.length + (thisWeek.length === 1 ? ' lesson' : ' lessons') + ' this week.'
         : 'No lessons scheduled this week.';
     const heroText = next
-        ? next.subject + ' with ' + (next.tutor?.name || 'your tutor') + ' on ' + fullDate(next.session_date) + ', ' + fmtTime(next.start_time) + '.'
+        ? next.subject + ' with ' + ((next.tutor?.name ? teacherName(next.tutor.name) : 'your tutor')) + ' on ' + fullDate(next.session_date) + ', ' + fmtTime(next.start_time) + '.'
         : 'Book a session to get started.';
 
     return (
@@ -324,7 +325,7 @@ export default function Dashboard({ sessions = [], students = [], flashStatus })
                         <Card title="Recent Progress">
                             <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
                                 <p className="text-sm text-gray-800">
-                                    {latestNote ? '"' + latestNote.note + '" - ' + (latestNote.tutor?.name || 'Tutor') : 'Your tutor notes about ' + studentName + ' appear in My Progress.'}
+                                    {latestNote ? '"' + latestNote.note + '" - ' + ((latestNote.tutor?.name ? teacherName(latestNote.tutor.name) : 'Tutor')) : 'Your tutor notes about ' + studentName + ' appear in My Progress.'}
                                 </p>
                                 <PillLink href={route('parent.progress.index')}>Open My Progress</PillLink>
                             </div>
@@ -336,7 +337,7 @@ export default function Dashboard({ sessions = [], students = [], flashStatus })
                                     <div key={s.id} className="border-b border-black/30 px-6 py-3 last:border-b-0">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <div className="text-sm">
-                                                <span className="font-semibold">{s.subject}</span> &middot; {s.tutor?.name || 'Tutor'} &middot; {formatDate(s.session_date)}
+                                                <span className="font-semibold">{s.subject}</span> &middot; {(s.tutor?.name ? teacherName(s.tutor.name) : 'Tutor')} &middot; {formatDate(s.session_date)}
                                             </div>
                                             <div className="flex gap-2">
                                                 <Badge className={STATUS_STYLES[s.status] || STATUS_STYLES.pending}>{s.status}</Badge>

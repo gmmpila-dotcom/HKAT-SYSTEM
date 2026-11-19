@@ -198,7 +198,7 @@ export default function Landing() {
             </div>
 
             <div className="relative flex justify-center">
-              <img src="/images/landing-hero.jpg" alt="Children showing their pumpkin paintings" className="w-[380px] h-[320px] object-cover rounded-[45%_55%_60%_40%/50%_45%_55%_50%] shadow-lg" />
+              <img src="/images/landing-hero2.jpg" alt="Happy Kid Arts and Tutorials" className="w-full max-w-[680px] h-auto max-h-[600px] object-contain rounded-full shadow-lg" />
             </div>
           </div>
         </section>
@@ -240,38 +240,22 @@ export default function Landing() {
         </section>
 
         {/* ---------- HOW IT WORKS ---------- */}
-        <section id="how-it-works" className="bg-[#E4EDCE] py-20">
+        <section id="how-it-works" className="bg-[#EAF2D7] py-20">
           <div className="mx-auto max-w-6xl px-6">
-            <SectionHeading subtitle="A simple, three-step path from first hello to visible progress.">
-              How it works
-            </SectionHeading>
+            <h2 className="text-center font-display text-4xl font-semibold italic">How it works</h2>
+            <p className="mt-5 text-center text-lg">Meet your tutor in just a few steps.</p>
 
-            <div className="relative grid md:grid-cols-3 gap-14">
-              {/* dotted connector, desktop only */}
-              <svg
-                className="hidden md:block absolute top-16 left-0 w-full h-10 -z-0"
-                viewBox="0 0 900 40"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M120 30 Q 300 -10 450 30 T 780 20"
-                  fill="none"
-                  stroke="#20261d"
-                  strokeWidth="2"
-                  strokeDasharray="2 8"
-                  strokeLinecap="round"
-                />
-              </svg>
-
-              {STEPS.map((step) => (
-                <div key={step.number} className="relative z-10 flex flex-col items-center text-center">
-                  <StepIcon number={step.number} />
-                  <div className="mt-5 w-9 h-9 rounded-full border border-black/70 bg-white flex items-center justify-center text-sm font-semibold">
-                    {step.number}
-                  </div>
-                  <h4 className="mt-4 text-lg font-semibold">{step.title}</h4>
-                  <p className="mt-2 text-[#444] text-sm max-w-xs">{step.desc}</p>
+            <div className="relative mt-16 grid gap-16 md:grid-cols-3 md:gap-8">
+              {[
+                { n: '01', img: '/images/how/step-1.png', title: 'Book your session', text: "Tell us your goals and we'll match a private tutor to your child's level, personality and pace." },
+                { n: '02', img: '/images/how/step-2.png', title: 'Meet your tutor', text: 'A relaxed first lesson with zero commitment. Keep the tutor you love, or switch for free anytime.' },
+                { n: '03', img: '/images/how/step-3.png', title: 'Watch grades grow', text: 'A personalized plan, weekly lessons and progress you can actually see term after term.' },
+              ].map((step) => (
+                <div key={step.n} className="relative flex flex-col items-center text-center">
+                  <img src={step.img} alt="" className="h-52 w-auto max-w-full object-contain" />
+                  <span className="mt-6 flex h-10 w-10 items-center justify-center rounded-full border border-black/70 bg-white text-sm font-semibold">{step.n}</span>
+                  <h3 className="mt-5 font-display text-2xl">{step.title}</h3>
+                  <p className="mt-3 max-w-xs text-base leading-relaxed">{step.text}</p>
                 </div>
               ))}
             </div>
@@ -309,22 +293,47 @@ export default function Landing() {
         </section>
 
         {/* ---------- WHY CHOOSE US ---------- */}
-        <section id="why-us" className="relative bg-[#E4EDCE]">
-          <svg className="block w-full -mb-px" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0,60 C480,-20 960,60 1440,0 L1440,60 L0,60 Z" fill="#E4EDCE" />
-          </svg>
+        <section id="why-us" className="relative overflow-hidden bg-[#E4EDCE] py-24">
+          <div className="pointer-events-none absolute -top-16 left-1/2 h-32 w-[150%] -translate-x-1/2 rounded-b-[50%] bg-white" />
+          <div className="pointer-events-none absolute -bottom-16 left-1/2 h-32 w-[150%] -translate-x-1/2 rounded-t-[50%] bg-white" />
 
-          <div className="mx-auto max-w-6xl px-6 pt-6 pb-24">
-            <h2 className="text-center font-display font-semibold text-2xl mb-16">Why choose us?</h2>
+          <div className="relative mx-auto max-w-6xl px-6">
+            <h2 className="relative z-10 mb-20 text-center font-display text-2xl font-semibold">Why choose us?</h2>
 
-            <div className="relative grid md:grid-cols-2 gap-x-20 gap-y-16 items-center">
-              <WhyBlock {...WHY_US[0]} align="right" />
-              <WhyBlock {...WHY_US[1]} align="left" />
-              <WhyBlock {...WHY_US[2]} align="right" />
-              <WhyBlock {...WHY_US[3]} align="left" />
+            <div className="relative">
+              <div className="pointer-events-none absolute left-1/2 top-1/2 hidden h-[520px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full md:block" style={{ background: 'radial-gradient(circle, rgba(170,185,230,0.55) 0%, rgba(170,185,230,0) 68%)' }} />
 
-              <div className="hidden md:flex absolute inset-0 items-center justify-center pointer-events-none">
-                <Logo className="h-40 w-40 drop-shadow-md" />
+              <svg className="pointer-events-none absolute inset-0 hidden h-full w-full md:block" aria-hidden="true">
+                <line x1="33%" y1="30%" x2="42%" y2="42%" stroke="#333" strokeWidth="1" />
+                <line x1="67%" y1="30%" x2="58%" y2="42%" stroke="#333" strokeWidth="1" />
+                <line x1="33%" y1="72%" x2="42%" y2="60%" stroke="#333" strokeWidth="1" />
+                <line x1="67%" y1="72%" x2="58%" y2="60%" stroke="#333" strokeWidth="1" />
+              </svg>
+
+              <div className="relative grid gap-12 md:grid-cols-[1fr_240px_1fr] md:gap-x-6 md:gap-y-28">
+                <div className="md:col-start-1 md:row-start-1 md:max-w-xs">
+                  <h3 className="font-display text-lg font-bold">All-in-one for kids' development</h3>
+                  <p className="mt-4 text-justify text-sm leading-relaxed">Art skills and academic tutoring under one roof, so you're not juggling separate providers</p>
+                </div>
+
+                <div className="md:col-start-3 md:row-start-1 md:max-w-xs md:justify-self-end">
+                  <h3 className="font-display text-lg font-bold">Fun beyond lessons</h3>
+                  <p className="mt-4 text-justify text-sm leading-relaxed">Art Party Painting events turn birthdays and celebrations into a creative experience, not just a class</p>
+                </div>
+
+                <div className="md:col-start-1 md:row-start-2 md:max-w-xs">
+                  <h3 className="font-display text-lg font-bold">Flexible format</h3>
+                  <p className="mt-4 text-justify text-sm leading-relaxed">Online or face-to-face, fits different schedules and comfort levels</p>
+                </div>
+
+                <div className="md:col-start-3 md:row-start-2 md:max-w-xs md:justify-self-end">
+                  <h3 className="font-display text-lg font-bold">Builds confidence through creativity</h3>
+                  <p className="mt-4 text-justify text-sm leading-relaxed">Find potential tutors in one organized platform instead of searching through different sources</p>
+                </div>
+
+                <div className="hidden items-center justify-center md:col-start-2 md:row-span-2 md:row-start-1 md:flex">
+                  <Logo className="h-44 w-44" style={{ filter: 'drop-shadow(0 0 1px #333) drop-shadow(0 0 1px #333)' }} />
+                </div>
               </div>
             </div>
           </div>
@@ -333,7 +342,7 @@ export default function Landing() {
         {/* ---------- CTA ---------- */}
         <section className="py-20 px-6">
           <div className="mx-auto max-w-6xl">
-            <div className="relative bg-[#A9D9D9] rounded-[50%/40%] md:rounded-[60%/45%] px-10 py-16 md:px-24 md:py-20 text-center overflow-visible">
+            <div className="relative mx-auto max-w-5xl bg-[#A9D9D9] rounded-[50%] px-12 py-20 md:px-28 md:py-24 text-center overflow-hidden">
               <h2 className="font-display font-semibold text-2xl md:text-3xl">Start Your Learning Journey</h2>
               <p className="mt-5 max-w-2xl mx-auto text-[#333]">
                 Whether you need help understanding a difficult topic, preparing for an upcoming
@@ -345,11 +354,6 @@ export default function Landing() {
               <PillButton href="/tutors" variant="white" className="mt-8 px-10 py-3 text-base">
                 Find your tutor now
               </PillButton>
-
-              <PhotoPlaceholder
-                label="tutor photo"
-                className="hidden md:flex absolute -right-6 bottom-0 w-56 h-64 rounded-t-full"
-              />
             </div>
           </div>
         </section>
@@ -370,7 +374,7 @@ export default function Landing() {
 
             <FooterColumn
               title="Quick Links"
-              links={['Find a Tutor', 'Become a Tutor', 'Services', 'How It Works', 'About Us', 'Why Choose Us']}
+              links={['Find a Tutor', 'Services', 'How It Works', 'About Us', 'Why Choose Us']}
             />
             <FooterColumn
               title="Support"

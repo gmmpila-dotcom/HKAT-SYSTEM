@@ -1,3 +1,4 @@
+import { teacherName } from '@/utils/teacherName';
 import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import NotificationBell from '@/Components/NotificationBell';
@@ -165,7 +166,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                     {(user.name ?? '?').charAt(0).toUpperCase()}
                                 </span>
                                 <span className="hidden leading-tight sm:block">
-                                    <span className="block max-w-[9rem] truncate text-sm text-gray-700">{user.name}</span>
+                                    <span className="block max-w-[9rem] truncate text-sm text-gray-700">{role === 'tutor' ? teacherName(user.name) : user.name}</span>
                                     <span className="inline-block rounded-full bg-[#EAF1D1] px-2 text-xs capitalize text-gray-700">{role}</span>
                                 </span>
                             </button>

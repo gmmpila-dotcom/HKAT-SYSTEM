@@ -1,3 +1,4 @@
+import SessionProgress from '@/Components/SessionProgress';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { formatDate } from '@/utils/formatDate';
@@ -95,6 +96,7 @@ export default function Index({ sessions, flashStatus }) {
                                                     <span className="inline-flex rounded-full bg-gray-200 px-3 py-1 text-xs font-medium text-gray-700">
                                                         {s.status}
                                                     </span>
+                                                    <div className="mt-1"><SessionProgress session={s} /></div>
                                                 </td>
                                                 <td className="px-4 py-5">
                                                     <PaymentStatus payment={s.payment} session={s} />

@@ -1,3 +1,4 @@
+import { teacherName } from '@/utils/teacherName';
 import { Head, Link, usePage } from '@inertiajs/react';
 
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
@@ -56,7 +57,7 @@ export default function TutorProfile({ tutor }) {
 
     return (
         <div className="min-h-screen bg-white px-4 py-8 sm:px-8" style={{ fontFamily: "'Lora', Georgia, serif" }}>
-            <Head title={tutor.name + ' - Happy Kid Arts and Tutorials'} />
+            <Head title={teacherName(tutor.name) + ' - Happy Kid Arts and Tutorials'} />
             <div className="mx-auto max-w-6xl space-y-6">
                 <Link href={isParent ? '/parent/book' : '/tutors'} className="inline-flex items-center gap-2 rounded-xl border-[1.5px] border-black bg-[#EAF1D1] px-5 py-2 text-lg hover:opacity-80">
                     &larr; {isParent ? 'Back to bookings' : 'Back to tutors'}
@@ -72,7 +73,7 @@ export default function TutorProfile({ tutor }) {
                                 <div className="flex h-36 w-36 items-center justify-center rounded-xl border-2 border-black bg-[#006B6B] text-4xl font-bold text-white">{initials}</div>
                             )}
                             <div className="min-w-0 flex-1 pb-1">
-                                <h1 className="text-3xl font-bold" style={FONT_HEAD}>{tutor.name}</h1>
+                                <h1 className="text-3xl font-bold" style={FONT_HEAD}>{teacherName(tutor.name)}</h1>
                                 <p className="text-lg text-gray-700">Verified tutor</p>
                             </div>
                             <div className="flex flex-wrap items-center gap-3 pb-1">

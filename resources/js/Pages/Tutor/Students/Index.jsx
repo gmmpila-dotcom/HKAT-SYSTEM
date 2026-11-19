@@ -1,3 +1,4 @@
+import SessionProgress from '@/Components/SessionProgress';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
 import { useState } from 'react';
@@ -55,6 +56,16 @@ function StudentCard({ student }) {
                     <p className="text-lg text-gray-700">
                         Parent: {student.parent_name || '-'}{DOT}{student.parent_phone || 'No phone on file'}
                     </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                        {student.session ? (
+                            <>
+                                <span className="text-sm">{student.session.session_date}</span>
+                                <SessionProgress session={student.session} />
+                            </>
+                        ) : (
+                            <span className="text-sm text-gray-700">No confirmed session</span>
+                        )}
+                    </div>
                 </div>
             </div>
 
