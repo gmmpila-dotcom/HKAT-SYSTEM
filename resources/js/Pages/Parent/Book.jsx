@@ -147,6 +147,7 @@ function TutorCard({ tutor, selected, unavailable, onSelect }) {
 export default function Book({ tutors = [], students = [], onlinePaymentsEnabled = false, standardRates = null }) {
     const [kind, setKind] = useState('academic');
     const [length, setLength] = useState('1');
+    useEffect(() => { if (kind === 'art') setLength('2'); }, [kind]);
     const [fee, setFee] = useState(null);
     const [busy, setBusy] = useState([]);
 
@@ -359,7 +360,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                             <Label>Session length</Label>
                             {lilyOnly && <div className={FIELD}>10 hours (full program)</div>}
                         <select className={FIELD + (lilyOnly ? ' hidden' : '')} value={length} onChange={(e) => setLength(e.target.value)}>
-                                {LENGTHS.map((item) => (
+                                {(kind === 'art' ? [{ value: '2', label: '2 hours (fixed)' }] : LENGTHS).map((item) => (
                                     <option key={item.value} value={item.value}>{item.label}</option>
                                 ))}
                             </select>
@@ -389,7 +390,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                         <div className={'grid gap-3 ' + (kind === 'academic' ? 'sm:grid-cols-3' : 'sm:grid-cols-2') + (onlyOnline ? ' sm:!grid-cols-1' : '')}>
                             {[
                                 { key: 'onsite', title: 'On-site', text: 'At the Happy Kids Art Studio, Gentri' },
-                                { key: 'home', title: 'Home based', text: 'Tutor travels to you - min ' + PESO + '350/hr + fare' },
+                                { key: 'home', title: 'Home based', text: kind === 'art' ? ('Tutor travels to you - ' + (String(data.subject).toLowerCase() === 'drawing' ? 'Drawing ' + PESO + '1,200/session' : String(data.subject).toLowerCase() === 'painting' ? 'Painting ' + PESO + '1,500/session' : 'Drawing ' + PESO + '1,200 / Painting ' + PESO + '1,500 per session') + ' + fare') : ('Tutor travels to you - min ' + PESO + '350/hr + fare') },
         ...(kind === 'academic' ? [{ key: 'online', title: 'Online class', text: PESO + '150/hr' }] : []),
                             ].filter((option) => !onlyOnline || option.key === 'online').map((option) => (onlyOnline && progPick ? { ...option, text: PESO + Number(progPick.price).toLocaleString('en-PH') + ' per ' + progPick.hours + '-hour program' } : option)).map((option) => (
                                 <button

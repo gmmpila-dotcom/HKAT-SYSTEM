@@ -9,6 +9,7 @@ const NAV = {
         { label: 'Book a session', href: 'parent.booking.create', match: 'parent.booking.*', icon: 'calendar' },
         { label: 'Billing', href: 'parent.billing.index', match: 'parent.billing.*', icon: 'card' },
         { label: 'My Progress', href: 'parent.progress.index', match: 'parent.progress.*', icon: 'chart' },
+        { label: 'My Child', href: 'parent.children.index', match: 'parent.children.*', icon: 'child' },
     ],
     tutor: [
         { label: 'Dashboard', href: 'tutor.dashboard', match: 'tutor.dashboard', icon: 'grid' },
@@ -37,6 +38,7 @@ const ICONS = {
     chart: <path d="M5 20V12M12 20V5M19 20v-9" />,
     users: (<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.4c2.2.7 3.5 2.6 3.5 5.6" /></>),
     list: <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />,
+    child: (<><circle cx="9" cy="7" r="3.2" /><path d="M3 20c0-3.4 2.7-5.6 6-5.6s6 2.2 6 5.6" /><circle cx="18" cy="11" r="2.2" /><path d="M15.5 20c.2-2.4 1.2-3.8 2.5-3.8s2.3 1.4 2.5 3.8" /></>),
     person: (<><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></>),
     bell: (<><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
     mail: (<><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3.5 7l8.5 6 8.5-6" /></>),

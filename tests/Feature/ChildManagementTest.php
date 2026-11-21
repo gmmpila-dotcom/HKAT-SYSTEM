@@ -1,0 +1,44 @@
+<?php
+
+use App\Models\StudentProfile;
+use App\Models\User;
+
+test('a parent can add a child with a valid grade', function () {
+    $parent = User::factory()->create(['role' => 'parent']);
+
+    $this->actingAs($parent)
+        ->post(route('parent.children.store'), ['student_name' => 'Tayler', 'grade_level' => 'Grade 3'])
+        ->assertSessionHasNoErrors();
+
+    expect(StudentProfile::where('parent_id', $parent->id)->where('student_name', 'Tayler')->exists())->toBeTrue();
+});
+
+test('a grade the price list cannot read is rejected', function () {
+    $parent = User::factory()->create(['role' => 'parent']);
+
+    $this->actingAs($parent)
+        ->post(route('parent.children.store'), ['student_name' => 'Tayler', 'grade_level' => 'banana'])
+        ->assertSessionHasErrors('grade_level');
+
+    expect(StudentProfile::count())->toBe(0);
+});
+
+test('a parent can edit only their own child', function () {
+    $parent = User::factory()->create(['role' => 'parent']);
+    $other = User::factory()->create(['role' => 'parent']);
+    $mine = StudentProfile::create(['parent_id' => $parent->id, 'student_name' => 'Mine', 'grade_level' => 'Grade 2']);
+    $theirs = StudentProfile::create(['parent_id' => $other->id, 'student_name' => 'Theirs', 'grade_level' => 'Grade 2']);
+
+    $this->actingAs($parent)->patch(route('parent.children.update', $mine), ['student_name' => 'Renamed', 'grade_level' => 'Grade 4'])->assertSessionHasNoErrors();
+    expect($mine->refresh()->student_name)->toBe('Renamed');
+    expect($mine->grade_level)->toBe('Grade 4');
+
+    $this->actingAs($parent)->patch(route('parent.children.update', $theirs), ['student_name' => 'Hacked', 'grade_level' => 'Grade 4'])->assertForbidden();
+    expect($theirs->refresh()->student_name)->toBe('Theirs');
+});
+
+test('only parents can manage children', function () {
+    $tutor = User::factory()->create(['role' => 'tutor']);
+
+    $this->actingAs($tutor)->post(route('parent.children.store'), ['student_name' => 'X', 'grade_level' => 'Grade 1'])->assertForbidden();
+});

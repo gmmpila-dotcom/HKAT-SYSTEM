@@ -95,6 +95,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/parent/profile', [StudentProfileController::class, 'edit'])->name('parent.profile.edit');
     Route::patch('/parent/profile', [StudentProfileController::class, 'update'])->name('parent.profile.update');
+    Route::get('/parent/children', [\App\Http\Controllers\Parent\ChildController::class, 'index'])->name('parent.children.index');
+    Route::post('/parent/children', [\App\Http\Controllers\Parent\ChildController::class, 'store'])->name('parent.children.store');
+    Route::patch('/parent/children/{studentProfile}', [\App\Http\Controllers\Parent\ChildController::class, 'update'])->name('parent.children.update');
     Route::post('/parent/sessions/{session}/review', [ReviewController::class, 'store'])->name('parent.sessions.review');
 
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');

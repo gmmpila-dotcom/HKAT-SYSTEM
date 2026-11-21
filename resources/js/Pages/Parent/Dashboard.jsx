@@ -9,12 +9,6 @@ import { formatDate } from '@/utils/formatDate';
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const PESO = '\u20B1';
 
-const RATE_ROWS = [
-    { grade: 'Grades 1-3', regular: 200, core: 250 },
-    { grade: 'Grades 4-6', regular: 250, core: 300 },
-    { grade: 'Grades 7-10', regular: 350, core: 400 },
-];
-
 const LOCATION_LABEL = { onsite: 'On-site', home: 'Home based', online: 'Online' };
 
 const STATUS_STYLES = {
@@ -354,37 +348,6 @@ export default function Dashboard({ sessions = [], students = [], flashStatus })
                     </div>
 
                     <div className="space-y-6">
-                        <Card title="Rate Card" subtitle="Rates may vary by tutor. The exact price is shown when you choose a tutor.">
-                            <div className="text-sm">
-                                <div className="grid grid-cols-3 gap-2 bg-[#EAF1D1] px-6 py-2">
-                                    <span>Grade level</span>
-                                    <span>Regular</span>
-                                    <span>Math / Sci / Eng</span>
-                                </div>
-                                {RATE_ROWS.map((row) => (
-                                    <div key={row.grade} className="grid grid-cols-3 gap-2 border-t border-black/30 px-6 py-2">
-                                        <span>{row.grade}</span>
-                                        <span>{PESO}{row.regular}/hr</span>
-                                        <span>{PESO}{row.core}/hr</span>
-                                    </div>
-                                ))}
-                                <div className="grid grid-cols-3 gap-2 border-t border-black/30 px-6 py-2">
-                                    <span className="col-span-2">Special Teaching (Special needs)</span>
-                                    <span>{PESO}500/session</span>
-                                </div>
-                                <div className="grid grid-cols-3 gap-2 border-t border-black/30 px-6 py-2">
-                                    <span>Drawing<br />Painting</span>
-                                    <span className="col-span-2">{PESO}1,200/session<br />{PESO}1,500/session<br />1-on-1 or class, per child</span>
-                                </div>
-                                <div className="grid grid-cols-3 gap-2 border-t border-black/30 px-6 py-2">
-                                    <span className="col-span-2">Private / home-based</span>
-                                    <span>min {PESO}350/hr</span>
-                                </div>
-                                <p className="m-4 rounded-2xl border border-black/60 bg-[#EAF1D1] p-3">
-                                    Private / home-based teaching starts at {PESO}350/hr and adds transportation fare, confirmed with the parent before the session.
-                                </p>
-                            </div>
-                        </Card>
 
                         <Card title="Billing and Payment snapshot">
                             <div className="p-4">
