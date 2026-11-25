@@ -52,6 +52,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/admin/sessions', [SessionController::class, 'index'])->name('admin.sessions.index');
     Route::get('/admin/reports', [ReportController::class, 'index'])->name('admin.reports.index');
     Route::patch('/admin/payments/{payment}/mark-paid', [SessionController::class, 'markAsPaid'])->name('admin.payments.mark-paid');
+    Route::get('/admin/payroll', [\App\Http\Controllers\Admin\PayrollController::class, 'index'])->name('admin.payroll.index');
+    Route::post('/admin/payroll/{tutor}/pay', [\App\Http\Controllers\Admin\PayrollController::class, 'pay'])->name('admin.payroll.pay');
     Route::patch('/admin/sessions/{session}/confirm', [SessionController::class, 'confirm'])->name('admin.sessions.confirm');
     Route::patch('/admin/sessions/{session}/complete', [SessionController::class, 'complete'])->name('admin.sessions.complete');
     Route::patch('/admin/sessions/{session}/cancel', [SessionController::class, 'cancel'])->name('admin.sessions.cancel');

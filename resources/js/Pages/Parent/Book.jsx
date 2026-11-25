@@ -488,12 +488,23 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                     return (
                         <div className="mt-4 rounded-2xl border border-black bg-[#EAF1D1] p-4 text-sm">
                             <div className="mb-2 text-lg font-semibold">Rates for {teacherName(selectedTutor.name)}</div>
-                            {academic && std.bands.map((band) => (
-                                <div key={band.min} className="flex justify-between border-t border-black/30 py-1">
-                                    <span>Grades {band.min}&ndash;{band.max}</span>
-                                    <span>{peso}{row(band, 'regular')}/hr &middot; Math / Sci / Eng {peso}{row(band, 'core')}/hr</span>
+                            {academic && (
+                                <div className="border-t border-black/30 pt-2">
+                                    <div className="grid grid-cols-3 gap-2 pb-1 font-semibold">
+                                        <span>Grade level</span>
+                                        <span className="text-right">Regular subjects</span>
+                                        <span className="text-right">Math / Science / English</span>
+                                    </div>
+                                    {std.bands.map((band) => (
+                                        <div key={band.min} className="grid grid-cols-3 gap-2 border-t border-black/20 py-1">
+                                            <span>Grades {band.min}&ndash;{band.max}</span>
+                                            <span className="text-right">{peso}{row(band, 'regular')}/hr</span>
+                                            <span className="text-right">{peso}{row(band, 'core')}/hr</span>
+                                        </div>
+                                    ))}
+                                    <p className="mt-1 text-xs text-gray-700">Regular subjects: Reading, Writing, Filipino, MAPEH, AP.</p>
                                 </div>
-                            ))}
+                            )}
                             {teaches('special') && <div className="flex justify-between border-t border-black/30 py-1"><span>Special Teaching</span><span>{peso}{special}/session</span></div>}
                             {teaches('draw') && <div className="flex justify-between border-t border-black/30 py-1"><span>Drawing</span><span>{peso}{std.arts.drawing}/session</span></div>}
                             {teaches('paint') && <div className="flex justify-between border-t border-black/30 py-1"><span>Painting</span><span>{peso}{std.arts.painting}/session</span></div>}

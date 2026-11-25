@@ -23,6 +23,7 @@ const NAV = {
         { label: 'Tutors', href: 'admin.tutors.index', match: 'admin.tutors.*', icon: 'users' },
         { label: 'Students', href: 'admin.students.index', match: 'admin.students.*', icon: 'person' },
         { label: 'Payments', href: 'admin.payments.index', match: 'admin.payments.*', icon: 'card' },
+        { label: 'Payroll', href: 'admin.payroll.index', match: 'admin.payroll.*', icon: 'users' },
         { label: 'Sessions', href: 'admin.sessions.index', match: 'admin.sessions.*', icon: 'list' },
         { label: 'Reports', href: 'admin.reports.index', match: 'admin.reports.*', icon: 'chart' },
     ],
