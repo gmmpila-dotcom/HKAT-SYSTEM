@@ -180,6 +180,8 @@ function AvailabilityCard({ profile }) {
     const [slots, setSlots] = useState(profile.availability);
     const [adding, setAdding] = useState(null);
     const [busy, setBusy] = useState(false);
+    const [notice, setNotice] = useState('');
+    const [failed, setFailed] = useState('');
 
     const begin = () => {
         setSlots(profile.availability);
@@ -199,7 +201,8 @@ function AvailabilityCard({ profile }) {
         setBusy(true);
         router.patch(route('tutor.availability.update'), { availability: slots }, {
             preserveScroll: true,
-            onSuccess: () => setEditing(false),
+            onSuccess: () => { setEditing(false); setFailed(''); setNotice('Saved \u2713'); setTimeout(() => setNotice(''), 4000); },
+            onError: (errs) => { setNotice(''); setFailed(Object.values(errs)[0] || 'Could not save. Please try again.'); },
             onFinish: () => setBusy(false),
         });
     };
@@ -216,6 +219,9 @@ function AvailabilityCard({ profile }) {
                     : <SmallButton onClick={begin}>Edit</SmallButton>
             }
         >
+            {notice && <p className="bg-[#BFEBC4] px-6 py-2 text-green-900">{notice}</p>}
+            {failed && <p className="bg-red-100 px-6 py-2 text-red-800">{failed}</p>}
+            {editing && <p className="bg-[#FFF4CC] px-6 py-2 text-sm text-gray-800">You are editing. Press Save to keep your changes.</p>}
             <div className="bg-[#EAF1D1]">
                 {DAYS.map(([key, label]) => {
                     const list = view[key] || [];

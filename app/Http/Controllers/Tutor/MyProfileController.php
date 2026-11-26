@@ -69,7 +69,7 @@ class MyProfileController extends Controller
 
         $validated = $request->validate([
             'availability' => ['required', 'array'],
-            'availability.*' => ['nullable', 'array', 'max:8'],
+            'availability.*' => ['nullable', 'array', 'max:24'],
             'availability.*.*' => ['required', 'date_format:H:i'],
         ]);
 
@@ -89,7 +89,7 @@ class MyProfileController extends Controller
 
         $validated = $request->validate([
             'image' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-            'title' => ['nullable', 'string', 'max:80'],
+            'title' => ['nullable', 'string', 'max:240'],
             'tag' => ['nullable', 'string', 'max:40'],
         ]);
 
