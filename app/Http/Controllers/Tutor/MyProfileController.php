@@ -89,7 +89,7 @@ class MyProfileController extends Controller
 
         $validated = $request->validate([
             'image' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
-            'title' => ['nullable', 'string', 'max:240'],
+            'title' => ['nullable', 'string', 'max:80'],
             'tag' => ['nullable', 'string', 'max:40'],
         ]);
 
