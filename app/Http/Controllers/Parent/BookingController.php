@@ -81,7 +81,7 @@ class BookingController extends Controller
         $validated = $request->validate([
             'student_profile_id' => ['required', 'exists:student_profiles,id'],
             'subject' => ['required', 'string', 'max:255'],
-            'location_type' => ['required', 'in:onsite,home,online'],
+            'location_type' => ['required', 'in:onsite,home,online,online_1on1'],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
         ]);
@@ -269,7 +269,7 @@ class BookingController extends Controller
             'tutor_id' => ['required', 'exists:users,id'],
             'subject' => ['required', 'string', 'max:255'],
             'session_type' => ['required', 'in:1on1,class'],
-            'location_type' => ['required', 'in:onsite,home,online'],
+            'location_type' => ['required', 'in:onsite,home,online,online_1on1'],
             'session_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],

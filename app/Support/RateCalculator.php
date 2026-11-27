@@ -90,10 +90,14 @@ class RateCalculator
         $band = self::band($gradeLevel);
         $key = self::isCoreSubject($subject) ? 'core' : 'regular';
 
-        if ($location === 'online') {
-            return (float) config('rates.online_per_hour', 150);
-        }
         $custom = self::overrides($tutorId);
+
+        if ($location === 'online' || $location === 'online_1on1') {
+            $ownOnline = $custom['bands'][$band['min']][$key] ?? null;
+            $onlineRate = $ownOnline !== null ? (float) $ownOnline : (float) $band[$key];
+
+            return $location === 'online_1on1' ? max($onlineRate - 50, 0.0) : $onlineRate;
+        }
 
         $own = $custom['bands'][$band['min']][$key] ?? null;
         $rate = $own !== null ? (float) $own : (float) $band[$key];
@@ -114,7 +118,7 @@ class RateCalculator
                 return (float) $program['price'];
             }
         }
-        if ($location === 'online' && self::kind($subject) !== 'academic') {
+        if (in_array($location, ['online', 'online_1on1'], true) && self::kind($subject) !== 'academic') {
             throw new InvalidArgumentException('Online sessions are for academic subjects only.');
         }
 

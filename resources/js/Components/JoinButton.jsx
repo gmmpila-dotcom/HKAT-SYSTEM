@@ -5,7 +5,7 @@ function clock(value) {
 }
 
 export default function JoinButton({ session }) {
-    if (!session || session.location_type !== 'online' || !session.room_code) return null;
+    if (!session || !['online', 'online_1on1'].includes(session.location_type) || !session.room_code) return null;
 
     if (session.ended_at) {
         return <span className="text-xs text-gray-700">Ended {clock(session.ended_at)}</span>;

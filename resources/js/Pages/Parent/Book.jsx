@@ -387,11 +387,11 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
 
                     <div className="mt-6">
                         <Label>Session location</Label>
-                        <div className={'grid gap-3 ' + (kind === 'academic' ? 'sm:grid-cols-3' : 'sm:grid-cols-2') + (onlyOnline ? ' sm:!grid-cols-1' : '')}>
+                        <div className={'grid gap-3 ' + (kind === 'academic' ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-2') + (onlyOnline ? ' sm:!grid-cols-1' : '')}>
                             {[
                                 { key: 'onsite', title: 'On-site', text: 'At the Happy Kids Art Studio, Gentri' },
                                 { key: 'home', title: 'Home based', text: kind === 'art' ? ('Tutor travels to you - ' + (String(data.subject).toLowerCase() === 'drawing' ? 'Drawing ' + PESO + '1,200/session' : String(data.subject).toLowerCase() === 'painting' ? 'Painting ' + PESO + '1,500/session' : 'Drawing ' + PESO + '1,200 / Painting ' + PESO + '1,500 per session') + ' + fare') : ('Tutor travels to you - min ' + PESO + '350/hr + fare') },
-        ...(kind === 'academic' ? [{ key: 'online', title: 'Online class', text: PESO + '150/hr' }] : []),
+        ...(kind === 'academic' ? [{ key: 'online', title: 'Online class', text: 'Same as the tutor grade rate' }, { key: 'online_1on1', title: 'Online 1-on-1', text: PESO + '50 less than online class' }] : []),
                             ].filter((option) => !onlyOnline || option.key === 'online').map((option) => (onlyOnline && progPick ? { ...option, text: PESO + Number(progPick.price).toLocaleString('en-PH') + ' per ' + progPick.hours + '-hour program' } : option)).map((option) => (
                                 <button
                                     key={option.key}
@@ -505,6 +505,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                                     <p className="mt-1 text-xs text-gray-700">Regular subjects: Reading, Writing, Filipino, MAPEH, AP.</p>
                                 </div>
                             )}
+                            {academic && std.bands.map((band) => (<div key={'on' + band.min} className="flex justify-between border-t border-black/30 py-1"><span>Online Grades {band.min}&ndash;{band.max}</span><span>Class {peso}{row(band, 'regular')} &middot; 1-on-1 {peso}{Math.max(Number(row(band, 'regular')) - 50, 0)}/hr (Math / Sci / Eng: {peso}{row(band, 'core')} &middot; {peso}{Math.max(Number(row(band, 'core')) - 50, 0)})</span></div>))}
                             {teaches('special') && <div className="flex justify-between border-t border-black/30 py-1"><span>Special Teaching</span><span>{peso}{special}/session</span></div>}
                             {teaches('draw') && <div className="flex justify-between border-t border-black/30 py-1"><span>Drawing</span><span>{peso}{std.arts.drawing}/session</span></div>}
                             {teaches('paint') && <div className="flex justify-between border-t border-black/30 py-1"><span>Painting</span><span>{peso}{std.arts.painting}/session</span></div>}

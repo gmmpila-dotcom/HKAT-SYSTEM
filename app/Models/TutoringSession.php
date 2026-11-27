@@ -15,7 +15,7 @@ class TutoringSession extends Model
     protected static function booted(): void
     {
         static::creating(function (TutoringSession $session): void {
-            if ($session->location_type === 'online' && empty($session->room_code)) {
+            if (in_array($session->location_type, ['online', 'online_1on1'], true) && empty($session->room_code)) {
                 $session->room_code = 'hkat-'.strtolower(\Illuminate\Support\Str::random(14));
             }
         });

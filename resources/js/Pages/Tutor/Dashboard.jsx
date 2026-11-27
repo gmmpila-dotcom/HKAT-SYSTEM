@@ -7,7 +7,7 @@ import { formatDate } from '@/utils/formatDate';
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const DOT = ' \u00B7 ';
 const DASH = ' \u2013 ';
-const LOCATION = { onsite: 'On-site', home: 'Home based', online: 'Online' };
+const LOCATION = { onsite: 'On-site', home: 'Home based', online: 'Online class', online_1on1: 'Online 1-on-1' };
 const STATUS_STYLES = {
     pending: 'bg-[#FBE7A6]',
     confirmed: 'bg-[#B3DFDF]',

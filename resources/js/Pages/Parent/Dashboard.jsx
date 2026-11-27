@@ -9,7 +9,7 @@ import { formatDate } from '@/utils/formatDate';
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const PESO = '\u20B1';
 
-const LOCATION_LABEL = { onsite: 'On-site', home: 'Home based', online: 'Online' };
+const LOCATION_LABEL = { onsite: 'On-site', home: 'Home based', online: 'Online class', online_1on1: 'Online 1-on-1' };
 
 const STATUS_STYLES = {
     pending: 'bg-white text-gray-700',
@@ -93,7 +93,7 @@ function PillLink({ href, children, className = '' }) {
 
 function SessionRow({ session, onDetails }) {
     const day = dayParts(session.session_date);
-    const online = session.location_type === 'online';
+    const online = ['online', 'online_1on1'].includes(session.location_type);
     const label = LOCATION_LABEL[session.location_type] || session.location_type;
     const paymentStatus = session.payment?.status || 'pending';
 
@@ -143,7 +143,7 @@ function SessionModal({ session, onClose }) {
 
     const tutor = session.tutor || {};
     const profile = tutor.tutor_profile || null;
-    const online = session.location_type === 'online';
+    const online = ['online', 'online_1on1'].includes(session.location_type);
     const label = LOCATION_LABEL[session.location_type] || session.location_type;
     const initials = (tutor.name || '?').split(' ').map((part) => part.charAt(0)).slice(0, 2).join('').toUpperCase();
 

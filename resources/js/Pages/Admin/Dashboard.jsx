@@ -9,7 +9,7 @@ const PESO = '\u20B1';
 const DOT = ' \u00B7 ';
 const DASH = ' \u2013 ';
 const TUTOR_COLORS = ['#3F6B3F', '#D9B600', '#B03030', '#A64BC8', '#7F9BC0', '#2E8B8B', '#C97B2A'];
-const LOCATION = { onsite: 'On-site', home: 'Home based', online: 'Online' };
+const LOCATION = { onsite: 'On-site', home: 'Home based', online: 'Online class', online_1on1: 'Online 1-on-1' };
 const STATUS_LABEL = { pending: 'Pending', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled' };
 
 function money(value) {

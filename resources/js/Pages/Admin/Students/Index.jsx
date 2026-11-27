@@ -90,9 +90,9 @@ export default function Index({ students = [] }) {
                                     <td className="px-3 py-4 text-lg">{s.tutor || '-'}</td>
                                     <td className="px-3 py-4">
                                         {s.total > 0 ? (
-                                            <span className="rounded-full bg-[#BFEBC4] px-3 py-1 text-sm">{s.completed} of {s.total} completed</span>
+                                            <span className="inline-block whitespace-nowrap rounded-full bg-[#BFEBC4] px-3 py-1 text-sm">{s.completed} of {s.total} completed</span>
                                         ) : (
-                                            <span className="rounded-full bg-gray-200 px-3 py-1 text-sm">No sessions yet</span>
+                                            <span className="inline-block whitespace-nowrap rounded-full bg-gray-200 px-3 py-1 text-sm">No sessions yet</span>
                                         )}
                                     </td>
                                     <td className="px-6 py-4">

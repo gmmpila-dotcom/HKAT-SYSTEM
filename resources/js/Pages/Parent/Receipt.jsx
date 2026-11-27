@@ -3,7 +3,7 @@ import { Head, Link } from '@inertiajs/react';
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const PESO = '\u20B1';
 const DOT = ' \u00B7 ';
-const LOCATION = { onsite: 'On-site', home: 'Home based', online: 'Online' };
+const LOCATION = { onsite: 'On-site', home: 'Home based', online: 'Online class', online_1on1: 'Online 1-on-1' };
 const METHOD = { gcash: 'GCash', maya: 'Maya', card: 'Card' };
 
 function money(value) {

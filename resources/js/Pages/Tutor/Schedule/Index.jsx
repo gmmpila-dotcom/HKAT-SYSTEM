@@ -6,7 +6,7 @@ const DOT = ' \u00B7 ';
 const DASH = '\u2013';
 const ROW = 76;
 const DAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-const LOCATION = { onsite: 'On-site', home: 'Home based', online: 'Online' };
+const LOCATION = { onsite: 'On-site', home: 'Home based', online: 'Online class', online_1on1: 'Online 1-on-1' };
 const BLOCK_STYLE = {
     pending: 'border-dashed bg-[#E3F1F1]',
     confirmed: 'bg-[#B3DFDF]',
