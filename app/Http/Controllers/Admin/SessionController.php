@@ -4,28 +4,36 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
+use App\Models\StudentProfile;
 use App\Models\TutoringSession;
 use App\Notifications\SessionStatusNotification;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class SessionController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
         if (auth()->user()->role !== 'admin') {
             abort(403);
         }
 
+        $student = $request->filled('student')
+            ? StudentProfile::find($request->integer('student'))
+            : null;
+
         $sessions = TutoringSession::with(['studentProfile', 'tutor:id,name', 'payment'])
+            ->when($student, fn ($query) => $query->where('student_profile_id', $student->id))
             ->orderBy('session_date', 'desc')
             ->orderBy('start_time', 'desc')
             ->get();
 
         return Inertia::render('Admin/Sessions/Index', [
             'sessions' => $sessions,
+            'studentFilter' => $student ? ['id' => $student->id, 'name' => $student->student_name] : null,
             'flashStatus' => session('status'),
         ]);
     }
