@@ -33,12 +33,12 @@ test('payroll lists the tutor share plus the full tip', function () {
         ->where('tutors.0.total_owed', fn ($v) => (float) $v === 230.0));
 });
 
-test('the owner gets the whole price', function () {
+test('the owner is not listed in payroll', function () {
     $admin = User::factory()->create(['role' => 'admin']);
     payrollSession('Michelle Pila', 550);
 
     $this->actingAs($admin)->get(route('admin.payroll.index'))->assertInertia(fn ($page) => $page
-        ->where('tutors.0.total_owed', fn ($v) => (float) $v === 550.0));
+        ->has('tutors', 0));
 });
 
 test('marking paid records a payout once and clears the list', function () {

@@ -53,7 +53,7 @@ class PayrollController extends Controller
                 'total_owed' => round($rows->sum('owed'), 2),
                 'admin_total' => round($rows->sum('admin_share'), 2),
             ];
-        })->values();
+        })->reject(fn ($t) => $t['owner'])->values();
 
         $history = DB::table('payouts')->join('users', 'users.id', '=', 'payouts.tutor_id')
             ->orderByDesc('payouts.paid_at')->limit(30)
@@ -67,6 +67,10 @@ class PayrollController extends Controller
         $this->adminOnly($request);
 
         $data = $request->validate(['reference' => ['required', 'string', 'max:100']]);
+
+        if (PayrollCalculator::isOwner(\App\Models\User::find($tutor))) {
+            return back();
+        }
 
         $sessions = TutoringSession::where('tutor_id', $tutor)
             ->where('status', 'completed')
