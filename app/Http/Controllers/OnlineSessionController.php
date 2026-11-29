@@ -20,7 +20,7 @@ class OnlineSessionController extends Controller
         $session->load('studentProfile', 'tutor:id,name');
         $this->authorizeUser($user, $session);
 
-        if ($session->location_type !== 'online' || empty($session->room_code)) {
+        if (! in_array($session->location_type, ['online', 'online_1on1'], true) || empty($session->room_code)) {
             abort(404);
         }
 
@@ -78,7 +78,7 @@ class OnlineSessionController extends Controller
             abort(403);
         }
 
-        if ($session->location_type !== 'online') {
+        if (! in_array($session->location_type, ['online', 'online_1on1'], true)) {
             abort(404);
         }
 
