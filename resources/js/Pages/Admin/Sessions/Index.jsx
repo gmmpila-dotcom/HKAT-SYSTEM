@@ -10,7 +10,7 @@ const FLASH_BANNERS = {
     'session-cancelled': 'Session cancelled.',
 };
 
-export default function Index({ sessions, flashStatus }) {
+export default function Index({ sessions, studentFilter = null, flashStatus }) {
     return (
         <AuthenticatedLayout
             header={
@@ -48,8 +48,29 @@ export default function Index({ sessions, flashStatus }) {
                                 </h1>
 
                                 <p className="mt-2 text-gray-600">
-                                    All tutoring sessions across the platform.
+                                    {studentFilter
+                                        ? `Every session booked for ${studentFilter.name}, past and upcoming.`
+                                        : 'All tutoring sessions across the platform.'}
                                 </p>
+
+                                {studentFilter && (
+                                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-[#B3DFDF] py-1 pl-4 pr-1 text-sm text-gray-900">
+                                            Student: <strong className="font-semibold">{studentFilter.name}</strong>
+                                            <Link
+                                                href={route('admin.sessions.index')}
+                                                className="ml-1 flex h-7 w-7 items-center justify-center rounded-full text-base hover:bg-white/60"
+                                                aria-label="Clear student filter"
+                                                title="Show all sessions"
+                                            >
+                                                ×
+                                            </Link>
+                                        </span>
+                                        <Link href={route('admin.students.index')} className="text-sm font-medium text-[#006B6B] hover:underline">
+                                            ← Back to Students
+                                        </Link>
+                                    </div>
+                                )}
                             </div>
 
                             <div className="overflow-x-auto">
@@ -70,7 +91,7 @@ export default function Index({ sessions, flashStatus }) {
                                         {sessions.length === 0 && (
                                             <tr>
                                                 <td className="px-4 py-5 text-gray-700" colSpan="7">
-                                                    No sessions booked yet.
+                                                    {studentFilter ? `${studentFilter.name} has no booked sessions yet.` : 'No sessions booked yet.'}
                                                 </td>
                                             </tr>
                                         )}
