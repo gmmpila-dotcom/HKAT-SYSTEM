@@ -302,7 +302,7 @@ function SuccessModal({ payment, onDone }) {
     );
 }
 
-function CashModal({ payment, onClose, onChange }) {
+function CashModal({ payment, ids, onClose, onChange }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const requested = String(payment.method_label || '').startsWith('Cash');
@@ -311,11 +311,12 @@ function CashModal({ payment, onClose, onChange }) {
 
     const send = () => {
         setBusy(true);
-        router.post(route('parent.payments.cash-request', payment.id), {}, {
-            preserveScroll: true,
-            onSuccess: onClose,
-            onError: (e) => setError(e.payment || 'Could not send the request.'),
-            onFinish: () => setBusy(false),
+        postEach(ids || [payment.id], 'parent.payments.cash-request', () => {
+            setBusy(false);
+            onClose();
+        }, (e) => {
+            setBusy(false);
+            setError(e.payment || 'Could not send the request.');
         });
     };
 
@@ -343,41 +344,66 @@ function CashModal({ payment, onClose, onChange }) {
         </Shell>
     );
 }
-function BreakdownCard({ payment, onTip, onPay }) {
-    const b = payment.breakdown;
-    const fee = baseFee(payment);
-    const tip = Number(payment.tip_amount || 0);
-    const timed = b && b.kind === 'academic';
-    const title = timed ? b.band + ' \u2022 ' + (b.core ? 'special subject' : 'regular subject') : (payment.session && payment.session.subject) || 'Your session';
-    const line = timed
-        ? (payment.session.student_profile.grade_level) + ' ' + payment.session.subject + (b.core ? ' (special subject)' : '')
-        : (payment.session && payment.session.subject) + DOT + typeLabel(payment.session && payment.session.session_type);
+function postEach(ids, name, done, fail) {
+    if (ids.length === 0) { done(); return; }
+    router.post(route(name, ids[0]), {}, {
+        preserveScroll: true,
+        onSuccess: () => postEach(ids.slice(1), name, done, fail),
+        onError: fail,
+    });
+}
+
+function BreakdownList({ payments, onTip, onPay }) {
+    const total = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const count = payments.length;
 
     return (
         <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF]">
             <div className="border-b border-black bg-[#EAF1D1] px-6 py-4">
                 <h3 className="text-2xl" style={FONT_HEAD}>Payment Breakdown</h3>
-                <p className="text-gray-700">Details of your current payment</p>
+                <p className="text-gray-700">{count} unpaid {count === 1 ? 'session' : 'sessions'}{DOT}new bookings are added here automatically</p>
             </div>
             <div className="p-4">
                 <div className="overflow-hidden rounded-2xl border border-black bg-[#EAF1D1]">
-                    <div className="border-b border-black/50 px-5 py-3">
-                        <div className="text-xl" style={FONT_HEAD}>Your rate</div>
-                        <div className="text-gray-700">{title}</div>
-                    </div>
-                    <div className="space-y-3 px-5 py-4 text-lg">
-                        <div className="flex justify-between"><span>{line}</span><span>{timed ? money(b.hourly) + '/hr' : b && b.kind === 'special' ? 'Flat rate' : 'Flat per session'}</span></div>
-                        {timed && <div className="flex justify-between"><span>Duration &times; {hoursLabel(b.hours)}</span><span>{money(fee)}</span></div>}
-                        <div className="flex items-center justify-between"><span>Tip for Tutor (Optional)</span>
-                            <span className="flex items-center gap-3">{money(tip)}
-                                <button type="button" onClick={onTip} className="rounded-xl border-[1.5px] border-black bg-white px-3 py-1 hover:opacity-80">+ {tip > 0 ? 'Change Tip' : 'Add Tip'}</button>
-                            </span>
-                        </div>
-                    </div>
-                    <div className="flex justify-between border-t border-black/50 px-5 py-4 text-xl font-bold"><span>Total Amount Due</span><span>{money(payment.amount)}</span></div>
+                    {payments.map((payment) => {
+                        const b = payment.breakdown;
+                        const s = payment.session || {};
+                        const fee = baseFee(payment);
+                        const tip = Number(payment.tip_amount || 0);
+                        const timed = b && b.kind === 'academic';
+                        const cash = String(payment.method_label || '').startsWith('Cash');
+                        const when = [
+                            s.session_date ? formatDate(s.session_date) : null,
+                            s.start_time ? fmtTime(s.start_time) : null,
+                            s.tutor && s.tutor.name ? teacherName(s.tutor.name) : null,
+                        ].filter(Boolean).join(DOT);
+                        const band = timed ? b.band + DOT + (b.core ? 'special subject' : 'regular subject') : '';
+
+                        return (
+                            <div key={payment.id} className="border-b border-black/50 px-5 py-4 text-lg">
+                                <div className="flex justify-between gap-4">
+                                    <div>
+                                        <div className="text-xl" style={FONT_HEAD}>{serviceText(payment)}</div>
+                                        <div className="text-base text-gray-700">{when}{band ? DOT + band : ''}</div>
+                                    </div>
+                                    <span className="whitespace-nowrap text-right">{rateApplied(payment)}</span>
+                                </div>
+                                <div className="mt-2 flex justify-between"><span>{timed ? 'Duration \u00D7 ' + hoursLabel(b.hours) : 'Session fee'}</span><span>{money(fee)}</span></div>
+                                <div className="mt-2 flex items-center justify-between"><span>Tip for Tutor (Optional)</span>
+                                    <span className="flex items-center gap-3">{money(tip)}
+                                        <button type="button" onClick={() => onTip(payment)} className="rounded-xl border-[1.5px] border-black bg-white px-3 py-1 hover:opacity-80">+ {tip > 0 ? 'Change Tip' : 'Add Tip'}</button>
+                                    </span>
+                                </div>
+                                <div className="mt-3 flex items-center justify-between font-bold"><span>Subtotal</span>
+                                    <span>{money(payment.amount)}</span>
+                                </div>
+                                {cash && <p className="mt-2 rounded-xl bg-[#FBE7A6] p-2 text-base">Cash requested. Waiting for the admin to confirm.</p>}
+                            </div>
+                        );
+                    })}
+                    <div className="flex justify-between px-5 py-4 text-xl font-bold"><span>Total Amount Due</span><span>{money(total)}</span></div>
                     <div className="border-t border-black/50 px-5 py-4">
-                        <p className="text-gray-700">&#128274; Payment is required to confirm the session. Tutoring starts once payment clears.</p>
-                        {payment.method_label && String(payment.method_label).startsWith('Cash') && <p className="mt-2 rounded-xl bg-[#FBE7A6] p-2">Cash requested. Waiting for the admin to confirm.</p>}
+                        <p className="text-gray-700">&#128274; Payment is required to confirm each session. Tutoring starts once payment clears.</p>
                         <button type="button" onClick={onPay} className="mt-3 w-full rounded-xl border-[1.5px] border-black bg-white py-2 text-xl hover:opacity-80">Pay</button>
                     </div>
                 </div>
@@ -395,6 +421,13 @@ export default function Index({ payments = [], onlinePaymentsEnabled = false, fl
     const [doneId, setDoneId] = useState(flashPaid);
 
     const pending = payments.filter((p) => p.status === 'pending');
+    const combined = pending.length === 0 ? null : {
+        id: pending[0].id,
+        amount: pending.reduce((sum, p) => sum + Number(p.amount || 0), 0),
+        tip_amount: pending.reduce((sum, p) => sum + Number(p.tip_amount || 0), 0),
+        method_label: pending.every((p) => String(p.method_label || '').startsWith('Cash')) ? 'Cash requested' : '',
+    };
+    const cashIds = pending.filter((p) => !String(p.method_label || '').startsWith('Cash')).map((p) => p.id);
     const student = payments[0] && payments[0].session ? payments[0].session.student_profile : null;
     const subtitle = student ? student.student_name + DOT + student.grade_level + DOT + 'all amounts follow the published rate card' : 'All amounts follow the published rate card';
     const flash = flashStatus === 'session-booked' ? 'Session booked. Pay below to confirm it.' : flashStatus;
@@ -410,18 +443,18 @@ export default function Index({ payments = [], onlinePaymentsEnabled = false, fl
         setModal(onlinePaymentsEnabled || paymentMethod ? 'summary' : 'method');
     };
 
-    const live = target ? payments.find((p) => p.id === target.id) || target : null;
+    const live = target === 'all' ? combined : target ? payments.find((p) => p.id === target.id) || target : null;
 
     const pay = () => {
+        const ids = target === 'all' ? pending.map((p) => p.id) : [live.id];
         setBusy(true);
-        router.post(route('parent.payments.demo', live.id), {}, {
-            preserveScroll: true,
-            onSuccess: () => {
-                setModal(null);
-                setDoneId(live.id);
-            },
-            onError: (e) => setFlowError(e.payment || 'Payment failed.'),
-            onFinish: () => setBusy(false),
+        postEach(ids, 'parent.payments.demo', () => {
+            setBusy(false);
+            setModal(null);
+            setDoneId(ids[ids.length - 1]);
+        }, (e) => {
+            setBusy(false);
+            setFlowError(e.payment || 'Payment failed.');
         });
     };
 
@@ -442,17 +475,6 @@ export default function Index({ payments = [], onlinePaymentsEnabled = false, fl
                 {flash && <p className="rounded-2xl border-[1.5px] border-black bg-[#EAF1D1] p-3">{flash}</p>}
                 {errors.payment && <p className="rounded-2xl border-[1.5px] border-black bg-red-100 p-3 text-red-700">{errors.payment}</p>}
 
-                {pending.length === 0 ? (
-                    <section className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-6">
-                        <h3 className="text-2xl" style={FONT_HEAD}>You are all paid up</h3>
-                        <p className="text-gray-800">There are no payments waiting right now.</p>
-                    </section>
-                ) : (
-                    pending.map((payment) => (
-                        <BreakdownCard key={payment.id} payment={payment} onTip={() => { setTarget(payment); setModal('tip'); }} onPay={() => startPay(payment)} />
-                    ))
-                )}
-
                 <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF] p-4">
                     <div className="overflow-hidden rounded-2xl border border-black bg-[#EAF1D1]">
                         <div className="border-b border-black/50 px-5 py-3">
@@ -472,6 +494,15 @@ export default function Index({ payments = [], onlinePaymentsEnabled = false, fl
                         </div>
                     </div>
                 </section>
+
+                {pending.length === 0 ? (
+                    <section className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-6">
+                        <h3 className="text-2xl" style={FONT_HEAD}>You are all paid up</h3>
+                        <p className="text-gray-800">There are no payments waiting right now.</p>
+                    </section>
+                ) : (
+                    <BreakdownList payments={pending} onTip={(payment) => { setTarget(payment); setModal('tip'); }} onPay={() => startPay('all')} />
+                )}
 
                 <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF]">
                     <div className="border-b border-black/30 px-6 py-4">
@@ -522,7 +553,7 @@ export default function Index({ payments = [], onlinePaymentsEnabled = false, fl
 
             {modal === 'tip' && live && <TipModal payment={live} onClose={() => setModal(null)} />}
             {modal === 'method' && <MethodModal current={paymentMethod} onClose={() => setModal(live && pending.length > 0 && !paymentMethod ? 'summary' : null)} />}
-            {(modal === 'cash' || modal === 'summary') && live && paymentMethod && paymentMethod.type === 'cash' && <CashModal payment={live} onClose={() => setModal(null)} onChange={() => setModal('method')} />}
+            {(modal === 'cash' || modal === 'summary') && live && paymentMethod && paymentMethod.type === 'cash' && <CashModal payment={live} ids={target === 'all' ? cashIds : undefined} onClose={() => setModal(null)} onChange={() => setModal('method')} />}
             {modal === 'summary' && live && (onlinePaymentsEnabled || paymentMethod) && !(paymentMethod && paymentMethod.type === 'cash') && (
                 <SummaryModal payment={live} method={paymentMethod} online={onlinePaymentsEnabled} onClose={() => setModal(null)} onChange={() => setModal('method')} onContinue={() => (onlinePaymentsEnabled ? online() : setModal('checkout'))} />
             )}
