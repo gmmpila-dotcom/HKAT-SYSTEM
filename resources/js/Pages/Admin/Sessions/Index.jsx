@@ -10,6 +10,22 @@ const FLASH_BANNERS = {
     'session-cancelled': 'Session cancelled.',
 };
 
+function studentKey(s) {
+    return String((s.student_profile && s.student_profile.id) || s.student_profile_id || 'none');
+}
+
+function groupSessions(list) {
+    const order = [];
+    const byStudent = {};
+    list.forEach((s) => {
+        const k = studentKey(s);
+        if (!byStudent[k]) { byStudent[k] = []; order.push(k); }
+        byStudent[k].push(s);
+    });
+    return order.flatMap((k) => byStudent[k]);
+}
+
+const firstOfGroup = (s, i, arr) => i === 0 || studentKey(arr[i - 1]) !== studentKey(s);
 export default function Index({ sessions, flashStatus }) {
     return (
         <AuthenticatedLayout
@@ -75,10 +91,10 @@ export default function Index({ sessions, flashStatus }) {
                                             </tr>
                                         )}
 
-                                        {sessions.map((s) => (
-                                            <tr key={s.id}>
+                                        {groupSessions(sessions).map((s, i, arr) => (
+                                            <tr key={s.id} className={firstOfGroup(s, i, arr) ? 'border-t-2 border-gray-800' : ''}>
                                                 <td className="px-4 py-5 text-gray-700">
-                                                    {s.student_profile ? s.student_profile.student_name : '-'}
+                                                    {firstOfGroup(s, i, arr) ? (<><span className="font-semibold">{s.student_profile ? s.student_profile.student_name : '-'}</span><span className="block text-xs text-gray-600">{arr.filter((x) => studentKey(x) === studentKey(s)).length} session(s)</span></>) : null}
                                                 </td>
                                                 <td className="px-4 py-5 text-gray-700">
                                                     {s.tutor ? s.tutor.name : '-'}
