@@ -96,7 +96,7 @@ class RateCalculator
             $ownOnline = $custom['bands'][$band['min']][$key] ?? null;
             $onlineRate = $ownOnline !== null ? (float) $ownOnline : (float) $band[$key];
 
-            return $location === 'online_1on1' ? max($onlineRate - 50, 0.0) : $onlineRate;
+            return $location === 'online' ? max($onlineRate - 50, 0.0) : $onlineRate;
         }
 
         $own = $custom['bands'][$band['min']][$key] ?? null;
