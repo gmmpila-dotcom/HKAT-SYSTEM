@@ -391,7 +391,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                             {[
                                 { key: 'onsite', title: 'On-site', text: 'At the Happy Kids Art Studio, Gentri' },
                                 { key: 'home', title: 'Home based', text: kind === 'art' ? ('Tutor travels to you - ' + (String(data.subject).toLowerCase() === 'drawing' ? 'Drawing ' + PESO + '1,200/session' : String(data.subject).toLowerCase() === 'painting' ? 'Painting ' + PESO + '1,500/session' : 'Drawing ' + PESO + '1,200 / Painting ' + PESO + '1,500 per session') + ' + fare') : ('Tutor travels to you - min ' + PESO + '350/hr + fare') },
-        ...(kind === 'academic' ? [{ key: 'online', title: 'Online class', text: 'Same as the tutor grade rate' }, { key: 'online_1on1', title: 'Online 1-on-1', text: PESO + '50 less than online class' }] : []),
+        ...(kind === 'academic' ? [{ key: 'online', title: 'Online class', text: PESO + '50 less than 1-on-1' }, { key: 'online_1on1', title: 'Online 1-on-1', text: 'Same as the tutor grade rate' }] : []),
                             ].filter((option) => !onlyOnline || option.key === 'online').map((option) => (onlyOnline && progPick ? { ...option, text: PESO + Number(progPick.price).toLocaleString('en-PH') + ' per ' + progPick.hours + '-hour program' } : option)).map((option) => (
                                 <button
                                     key={option.key}
@@ -518,13 +518,13 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                                     {std.bands.map((band) => (
                                         <div key={'on' + band.min} className="grid grid-cols-5 gap-2 border-t border-black/20 py-1">
                                             <span>Grades {band.min}&ndash;{band.max}</span>
-                                            <span className="text-right">{peso}{row(band, 'regular')}/hr</span>
-                                            <span className="text-right">{peso}{row(band, 'core')}/hr</span>
                                             <span className="text-right">{peso}{Math.max(Number(row(band, 'regular')) - 50, 0)}/hr</span>
                                             <span className="text-right">{peso}{Math.max(Number(row(band, 'core')) - 50, 0)}/hr</span>
+                                            <span className="text-right">{peso}{row(band, 'regular')}/hr</span>
+                                            <span className="text-right">{peso}{row(band, 'core')}/hr</span>
                                         </div>
                                     ))}
-                                    <p className="mt-1 text-xs text-gray-700">Online 1-on-1 is {peso}50 less than the online class rate.</p>
+                                    <p className="mt-1 text-xs text-gray-700">Online class is {peso}50 less than the 1-on-1 rate.</p>
                                 </div>
                             )}
                             {teaches('special') && <div className="flex justify-between border-t border-black/30 py-1"><span>Special Teaching</span><span>{peso}{special}/session</span></div>}
