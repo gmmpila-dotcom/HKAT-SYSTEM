@@ -32,7 +32,7 @@ export default function SessionProgress({ session }) {
 
     return (
         <span className="inline-flex flex-wrap items-center gap-2">
-            <span className={'rounded-full border border-black/50 px-3 py-0.5 text-xs ' + badge.cls}>{badge.text}</span>
+            <span className="text-xs text-gray-600">{badge.text}</span>
             {role === 'tutor' && !done && !started && (
                 <button type="button" disabled={!canStart} title={canStart ? '' : 'Opens 15 minutes before the start time'} onClick={() => send('sessions.start')} className="rounded-full border-[1.5px] border-black bg-[#EAF1D1] px-3 py-0.5 text-xs hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40">Start session</button>
             )}

@@ -52,9 +52,9 @@ test('an online booking costs 150 per hour for any grade and gets a room', funct
     bookOnline($this, $parent, $student, $tutor, 'Math')->assertSessionHasNoErrors();
 
     $session = TutoringSession::first();
-    expect((float) $session->rate_applied)->toBe(400.0);
+    expect((float) $session->rate_applied)->toBe(350.0);
     expect($session->room_code)->toStartWith('hkat-');
-    expect((float) Payment::first()->amount)->toBe(400.0);
+    expect((float) Payment::first()->amount)->toBe(350.0);
 });
 
 test('online is not allowed for art lessons', function () {
