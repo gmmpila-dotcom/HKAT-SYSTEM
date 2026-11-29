@@ -28,8 +28,21 @@ class TutorProfileController extends Controller
             ->orderBy('start_time')
             ->get();
 
+        // Upcoming: today or later and still open, plus any session that is in progress right now.
+        // Past: completed, cancelled, or a date that has already gone by.
+        $today = now('Asia/Manila')->toDateString();
+        [$upcoming, $past] = $sessions->partition(function (TutoringSession $session) use ($today): bool {
+            if ($session->status === 'confirmed' && $session->started_at && ! $session->ended_at) {
+                return true;
+            }
+
+            return in_array($session->status, ['pending', 'confirmed'], true)
+                && $session->session_date->toDateString() >= $today;
+        });
+
         return Inertia::render('Tutor/Dashboard', [
-            'sessions' => $sessions,
+            'upcoming' => $upcoming->values(),
+            'past' => $past->reverse()->values(),
         ]);
     }
 
