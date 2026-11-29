@@ -39,8 +39,8 @@ test('tutor dashboard only shows sessions assigned to the authenticated tutor', 
 
     $response->assertInertia(fn (Assert $page) => $page
         ->component('Tutor/Dashboard')
-        ->has('sessions', 1)
-        ->where('sessions.0.id', $ownSession->id));
+        ->has('upcoming', 1)
+        ->where('upcoming.0.id', $ownSession->id));
 });
 
 test('tutor dashboard includes each session payment status', function () {
@@ -57,16 +57,57 @@ test('tutor dashboard includes each session payment status', function () {
 
     $response->assertInertia(fn (Assert $page) => $page
         ->component('Tutor/Dashboard')
-        ->has('sessions', 1)
-        ->where('sessions.0.id', $session->id)
-        ->where('sessions.0.payment.status', 'paid'));
+        ->has('upcoming', 1)
+        ->where('upcoming.0.id', $session->id)
+        ->where('upcoming.0.payment.status', 'paid'));
 
     $unpaidSession = createTutorDashboardSession($tutor, 'Unpaid Student');
     $response = $this->actingAs($tutor)->get(route('tutor.dashboard'));
 
     $response->assertInertia(fn (Assert $page) => $page
         ->component('Tutor/Dashboard')
-        ->has('sessions', 2)
-        ->where('sessions.1.id', $unpaidSession->id)
-        ->where('sessions.1.payment', null));
+        ->has('upcoming', 2)
+        ->where('upcoming.1.id', $unpaidSession->id)
+        ->where('upcoming.1.payment', null));
+});
+
+test('tutor dashboard splits sessions into upcoming and past', function () {
+    $tutor = User::factory()->create(['role' => 'tutor']);
+    $today = now('Asia/Manila')->toDateString();
+
+    $tomorrow = createTutorDashboardSession($tutor, 'Tomorrow Student');
+    $laterToday = createTutorDashboardSession($tutor, 'Today Student');
+    $laterToday->update(['session_date' => $today, 'status' => 'pending']);
+
+    $overdue = createTutorDashboardSession($tutor, 'Overdue Student');
+    $overdue->update(['session_date' => now()->subMonth()->toDateString(), 'status' => 'pending']);
+
+    $finished = createTutorDashboardSession($tutor, 'Finished Student');
+    $finished->update(['session_date' => $today, 'status' => 'cancelled']);
+
+    $this->actingAs($tutor)->get(route('tutor.dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Tutor/Dashboard')
+            ->has('upcoming', 2)
+            ->where('upcoming.0.id', $laterToday->id)
+            ->where('upcoming.1.id', $tomorrow->id)
+            ->has('past', 2)
+            ->where('past.0.id', $finished->id)
+            ->where('past.1.id', $overdue->id));
+});
+
+test('a session that is in progress stays in upcoming even after its date', function () {
+    $tutor = User::factory()->create(['role' => 'tutor']);
+    $session = createTutorDashboardSession($tutor, 'Live Student');
+    \Illuminate\Support\Facades\DB::table('tutoring_sessions')->where('id', $session->id)->update([
+        'session_date' => now()->subDay()->toDateString(),
+        'status' => 'confirmed',
+        'started_at' => now()->subHour(),
+    ]);
+
+    $this->actingAs($tutor)->get(route('tutor.dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('upcoming', 1)
+            ->where('upcoming.0.id', $session->id)
+            ->has('past', 0));
 });
