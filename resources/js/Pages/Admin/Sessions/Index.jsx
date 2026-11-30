@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import SessionProgress from '@/Components/SessionProgress';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { formatDate } from '@/utils/formatDate';
 
 const FLASH_BANNERS = {
@@ -9,6 +9,7 @@ const FLASH_BANNERS = {
     'session-confirmed': 'Session confirmed.',
     'session-completed': 'Session completed.',
     'session-cancelled': 'Session cancelled.',
+    'payment-refunded': 'Refund recorded. The parent was notified.',
 };
 
 function studentKey(s) {
@@ -172,6 +173,11 @@ function SessionActions({ payment, session }) {
     const { patch, processing } = useForm();
     const open = ['pending', 'confirmed'].includes(session.status);
 
+    // A cancelled session that was already paid: the money goes back to the parent.
+    if (session.status === 'cancelled' && payment?.status === 'paid') {
+        return <RefundAction payment={payment} />;
+    }
+
     if (!open && (!payment || payment.status === 'paid')) {
         return <span className="text-sm text-gray-400">&mdash;</span>;
     }
@@ -195,6 +201,60 @@ function SessionActions({ payment, session }) {
             )}
             <CancelButton session={session} patch={patch} processing={processing} />
         </div>
+    );
+}
+
+function RefundAction({ payment }) {
+    const [open, setOpen] = useState(false);
+    const [reference, setReference] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+
+    if (payment.refunded_at) {
+        return (
+            <span className="text-sm text-gray-700">
+                Refunded{payment.refund_reference ? ' \u00B7 ' + payment.refund_reference : ''}
+            </span>
+        );
+    }
+
+    if (!open) {
+        return (
+            <div className="flex flex-col items-start gap-1">
+                <span className="text-xs font-medium text-[#6B4E00]">Refund due</span>
+                <button type="button" onClick={() => setOpen(true)} className={BTN + 'bg-[#FBE7A6]'}>Mark refunded</button>
+            </div>
+        );
+    }
+
+    const save = (event) => {
+        event.preventDefault();
+        setBusy(true);
+        setError('');
+        router.patch(route('admin.payments.refund', payment.id), { reference }, {
+            preserveScroll: true,
+            onError: (errors) => setError(errors.reference || errors.payment || 'The refund couldn’t be recorded.'),
+            onFinish: () => setBusy(false),
+        });
+    };
+
+    return (
+        <form onSubmit={save} className="flex flex-col items-start gap-2">
+            <label className="text-xs font-medium" htmlFor={'refund-' + payment.id}>GCash or BPI reference</label>
+            <input
+                id={'refund-' + payment.id}
+                value={reference}
+                onChange={(event) => setReference(event.target.value)}
+                maxLength={100}
+                required
+                className="w-40 rounded-lg border border-black px-2 py-1 text-sm"
+            />
+            <div className="flex gap-2">
+                <button type="submit" disabled={busy} className={BTN + 'bg-[#FBE7A6]'}>{busy ? 'Saving...' : 'Save refund'}</button>
+                <button type="button" onClick={() => setOpen(false)} className={BTN + 'bg-white'}>Cancel</button>
+            </div>
+            {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+        </form>
     );
 }
 

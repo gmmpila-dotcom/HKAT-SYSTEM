@@ -28,7 +28,8 @@ class PaymentController extends Controller
         ])->latest()->get();
 
         $now = now();
-        $paid = $payments->where('status', 'paid');
+        // Refunded payments were given back, so they're left out of revenue charts and totals.
+        $paid = $payments->where('status', 'paid')->whereNull('refunded_at');
         $recent = $paid->filter(fn (Payment $p) => $p->paid_at && $p->paid_at->greaterThanOrEqualTo($now->copy()->subDays(30)));
 
         return Inertia::render('Admin/Payments/Index', [

@@ -87,7 +87,9 @@ class ReportController extends Controller
     /** 1. Paid amounts per month, split by how the session was held. */
     private function revenueByServiceType(array $months): array
     {
+        // Refunded payments are money given back, so they don't count as revenue.
         $paid = Payment::where('status', 'paid')
+            ->whereNull('refunded_at')
             ->whereNotNull('paid_at')
             ->whereBetween('paid_at', [$months[0]['start']->copy()->utc(), $months[count($months) - 1]['end']->copy()->utc()])
             ->with('session:id,location_type')
@@ -192,7 +194,7 @@ class ReportController extends Controller
                     'sessions' => $done->count(),
                     'upcoming' => $mine->whereIn('status', ['pending', 'confirmed'])->count(),
                     'hours' => round($minutes / 60, 1),
-                    'revenue' => round((float) $mine->filter(fn ($s) => $s->payment?->status === 'paid')->sum(fn ($s) => (float) $s->payment->amount), 2),
+                    'revenue' => round((float) $mine->filter(fn ($s) => $s->payment?->status === 'paid' && ! $s->payment->refunded_at)->sum(fn ($s) => (float) $s->payment->amount), 2),
                     'rating' => $rating ? round((float) $rating->rating, 1) : null,
                     'reviews' => $rating ? (int) $rating->reviews : 0,
                     'owner' => $owner,

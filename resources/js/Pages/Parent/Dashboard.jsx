@@ -2,7 +2,7 @@ import { teacherName } from '@/utils/teacherName';
 import JoinButton from '@/Components/JoinButton';
 import SessionProgress from '@/Components/SessionProgress';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { formatDate } from '@/utils/formatDate';
 
@@ -188,48 +188,166 @@ function SessionModal({ session, onClose }) {
     );
 }
 
-function ReviewForm({ session }) {
-    const { data, setData, post, processing, errors } = useForm({
-        rating: '5',
-        comment: '',
-    });
+const STAR = '\u2605';
 
-    const submit = (event) => {
-        event.preventDefault();
-        post(route('parent.sessions.review', session.id));
+// Clickable stars: hover to preview, click to pick. Arrow keys work too.
+function StarPicker({ value, onChange, label }) {
+    const [hover, setHover] = useState(0);
+    const shown = hover || value;
+
+    const onKeyDown = (event) => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowUp') { event.preventDefault(); onChange(Math.min(5, (value || 0) + 1)); }
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') { event.preventDefault(); onChange(Math.max(1, (value || 1) - 1)); }
     };
 
     return (
-        <form onSubmit={submit} className="mt-3 flex flex-wrap items-start gap-2">
-            <select
-                value={data.rating}
-                onChange={(event) => setData('rating', event.target.value)}
-                className="rounded-md border border-gray-600 bg-white px-2 py-1 text-xs"
-                aria-label="Rating"
-            >
-                <option value="5">5 stars</option>
-                <option value="4">4 stars</option>
-                <option value="3">3 stars</option>
-                <option value="2">2 stars</option>
-                <option value="1">1 star</option>
-            </select>
-            <textarea
-                value={data.comment}
-                onChange={(event) => setData('comment', event.target.value)}
-                placeholder="Share feedback"
-                className="w-48 rounded-md border border-gray-600 bg-white p-2 text-xs"
-            />
-            {errors.rating && <p className="text-xs text-red-700">{errors.rating}</p>}
-            <button
-                type="submit"
-                disabled={processing}
-                className="rounded-full border border-black bg-[#EAF1D1] px-3 py-1 text-xs font-medium disabled:opacity-50"
-            >
-                {processing ? 'Saving...' : 'Leave review'}
-            </button>
-        </form>
+        <div role="radiogroup" aria-label={label} className="flex items-center" onMouseLeave={() => setHover(0)} onKeyDown={onKeyDown}>
+            {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                    key={n}
+                    type="button"
+                    role="radio"
+                    aria-checked={value === n}
+                    aria-label={n + (n === 1 ? ' star' : ' stars')}
+                    tabIndex={value ? (value === n ? 0 : -1) : (n === 1 ? 0 : -1)}
+                    onMouseEnter={() => setHover(n)}
+                    onFocus={() => setHover(0)}
+                    onClick={() => onChange(n)}
+                    className={'h-10 w-9 text-3xl leading-none transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006B6B] motion-reduce:transition-none ' + (n <= shown ? 'text-[#E8A317]' : 'text-gray-300')}
+                >
+                    {STAR}
+                </button>
+            ))}
+        </div>
     );
 }
+
+function Stars({ rating }) {
+    return (
+        <span className="whitespace-nowrap text-lg tracking-wide" aria-label={'Rated ' + rating + ' of 5'} title={'You rated ' + rating + ' of 5'}>
+            <span className="text-[#E8A317]">{STAR.repeat(rating)}</span>
+            <span className="text-gray-300">{STAR.repeat(5 - rating)}</span>
+        </span>
+    );
+}
+
+const RATING_WORDS = { 1: 'Poor', 2: 'Fair', 3: 'Good', 4: 'Very good', 5: 'Excellent' };
+
+function ReviewItem({ session }) {
+    const [rating, setRating] = useState(0);
+    const [comment, setComment] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const who = session.student_profile?.student_name;
+    const tutor = session.tutor?.name ? teacherName(session.tutor.name) : 'Tutor';
+
+    const send = () => {
+        setBusy(true);
+        setError('');
+        router.post(route('parent.sessions.review', session.id), { rating, comment }, {
+            preserveScroll: true,
+            onError: (errors) => setError(errors.rating || errors.comment || errors.session || 'Your review couldn’t be sent. Please try again.'),
+            onFinish: () => setBusy(false),
+        });
+    };
+
+    return (
+        <li className="border-b border-black/20 px-6 py-4 last:border-b-0">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                    <div className="font-semibold">{session.subject} &middot; {tutor}</div>
+                    <div className="text-sm text-gray-700">{who ? who + ' \u00B7 ' : ''}{formatDate(session.session_date)} &middot; {fmtTime(session.start_time)}</div>
+                </div>
+                <div className="flex items-center gap-3">
+                    <StarPicker value={rating} onChange={setRating} label={'Rate ' + session.subject + ' with ' + tutor} />
+                    {rating > 0 && <span className="w-20 text-sm text-gray-800">{RATING_WORDS[rating]}</span>}
+                </div>
+            </div>
+            {rating > 0 && (
+                <div className="mt-3 flex flex-wrap items-start gap-2">
+                    <label className="sr-only" htmlFor={'review-' + session.id}>Comment for {tutor}</label>
+                    <textarea
+                        id={'review-' + session.id}
+                        value={comment}
+                        onChange={(event) => setComment(event.target.value)}
+                        maxLength={1000}
+                        rows={2}
+                        placeholder="What went well? (optional)"
+                        className="min-w-[220px] flex-1 rounded-2xl border-[1.5px] border-black bg-white px-4 py-2 text-base focus:border-black focus:ring-0"
+                    />
+                    <button type="button" disabled={busy} onClick={send} className="rounded-xl border-[1.5px] border-black bg-[#006B6B] px-5 py-2 font-medium text-white hover:opacity-90 disabled:opacity-60">
+                        {busy ? 'Sending...' : 'Send review'}
+                    </button>
+                    <button type="button" onClick={() => { setRating(0); setComment(''); }} className="rounded-xl border-[1.5px] border-black bg-white px-4 py-2">
+                        Cancel
+                    </button>
+                </div>
+            )}
+            {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+        </li>
+    );
+}
+
+// One clear label for a past session, instead of two separate status and payment badges.
+function historyLabel(session) {
+    const payment = session.payment || {};
+    if (session.status === 'cancelled') {
+        if (payment.status !== 'paid') return { text: 'Cancelled', className: 'bg-red-100 text-red-800' };
+        return payment.refunded_at
+            ? { text: 'Cancelled \u00B7 refunded', className: 'bg-red-100 text-red-800' }
+            : { text: 'Cancelled \u00B7 refund due', className: 'bg-[#FBE7A6] text-[#6B4E00]' };
+    }
+    if (session.status === 'completed') {
+        return payment.status === 'paid'
+            ? { text: 'Completed', className: 'bg-[#BFEBC4] text-[#1D4A22]' }
+            : { text: 'Completed \u00B7 unpaid', className: 'bg-[#FBE7A6] text-[#6B4E00]' };
+    }
+    // Pending or confirmed, but the date has passed: the session didn't happen.
+    return { text: 'Not held', className: 'bg-gray-200 text-gray-800' };
+}
+
+function HistoryRow({ session }) {
+    const label = historyLabel(session);
+    const who = session.student_profile?.student_name;
+
+    return (
+        <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-black/20 px-6 py-3 last:border-b-0">
+            <div className="min-w-0">
+                <div className="font-semibold">{session.subject} &middot; {session.tutor?.name ? teacherName(session.tutor.name) : 'Tutor'}</div>
+                <div className="text-sm text-gray-700">{who ? who + ' \u00B7 ' : ''}{formatDate(session.session_date)} &middot; {fmtTime(session.start_time)} - {fmtTime(session.end_time)}</div>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+                {session.review && <Stars rating={Number(session.review.rating)} />}
+                <span className={'whitespace-nowrap rounded-full border border-black/40 px-3 py-0.5 text-sm ' + label.className}>{label.text}</span>
+            </div>
+        </li>
+    );
+}
+
+const HISTORY_PREVIEW = 8;
+
+function SessionHistory({ history }) {
+    const [showAll, setShowAll] = useState(false);
+    const shown = showAll ? history : history.slice(0, HISTORY_PREVIEW);
+
+    return (
+        <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-white">
+            <div className="border-b border-black/30 bg-[#B3DFDF] px-6 py-4">
+                <h3 className="text-2xl" style={FONT_HEAD}>Session History</h3>
+                <p className="text-sm text-gray-700">Past and cancelled sessions, newest first</p>
+            </div>
+            <ul>{shown.map((s) => <HistoryRow key={s.id} session={s} />)}</ul>
+            {history.length > HISTORY_PREVIEW && (
+                <div className="border-t border-black/20 px-6 py-3">
+                    <button type="button" onClick={() => setShowAll((v) => !v)} className="text-sm font-medium text-[#006B6B] hover:underline">
+                        {showAll ? 'Show fewer' : 'Show all ' + history.length + ' sessions'}
+                    </button>
+                </div>
+            )}
+        </section>
+    );
+}
+
 export default function Dashboard({ sessions = [], students = [], flashStatus }) {
     const { auth } = usePage().props;
     const [selected, setSelected] = useState(null);
@@ -251,6 +369,7 @@ export default function Dashboard({ sessions = [], students = [], flashStatus })
         .filter((s) => ['pending', 'confirmed'].includes(s.status) && toDate(s.session_date) >= today)
         .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
     const history = sessions.filter((s) => !upcoming.includes(s));
+    const toReview = history.filter((s) => s.status === 'completed' && !s.review);
     const thisWeek = sessions.filter((s) => {
         const d = toDate(s.session_date);
         return s.status !== 'cancelled' && d >= weekStart && d < weekEnd;
@@ -325,26 +444,19 @@ export default function Dashboard({ sessions = [], students = [], flashStatus })
                             </div>
                         </Card>
 
-                        {history.length > 0 && (
-                            <Card title="Session History">
-                                {history.map((s) => (
-                                    <div key={s.id} className="border-b border-black/30 px-6 py-3 last:border-b-0">
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <div className="text-sm">
-                                                <span className="font-semibold">{s.subject}</span> &middot; {(s.tutor?.name ? teacherName(s.tutor.name) : 'Tutor')} &middot; {formatDate(s.session_date)}
-                                            </div>
-                                            <div className="flex gap-2">
-                                                <Badge className={STATUS_STYLES[s.status] || STATUS_STYLES.pending}>{s.status}</Badge>
-                                                <Badge className={PAYMENT_STYLES[s.payment?.status || 'pending'] || PAYMENT_STYLES.pending}>
-                                                    Payment {s.payment?.status || 'pending'}
-                                                </Badge>
-                                            </div>
-                                        </div>
-                                        {s.status === 'completed' && !s.review && <ReviewForm session={s} />}
-                                    </div>
-                                ))}
-                            </Card>
+                        {toReview.length > 0 && (
+                            <section className="overflow-hidden rounded-3xl border-[2px] border-[#E8A317] bg-white">
+                                <div className="border-b border-[#E8A317]/60 bg-[#FBE7A6] px-6 py-4">
+                                    <h3 className="text-2xl" style={FONT_HEAD}>
+                                        {toReview.length === 1 ? '1 session is waiting for your review' : toReview.length + ' sessions are waiting for your review'}
+                                    </h3>
+                                    <p className="text-sm text-[#6B4E00]">Tap a star to rate. Your review helps other parents and the tutor.</p>
+                                </div>
+                                <ul>{toReview.map((s) => <ReviewItem key={s.id} session={s} />)}</ul>
+                            </section>
                         )}
+
+                        {history.length > 0 && <SessionHistory history={history} />}
                     </div>
 
                     <div className="space-y-6">
