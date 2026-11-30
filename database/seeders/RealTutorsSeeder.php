@@ -26,11 +26,11 @@ class RealTutorsSeeder extends Seeder
         $tutors = [
             [
                 'name' => 'Michelle Pila',
-                'owner' => true,
                 'email' => 'michellemendenillapila05@yahoo.com',
                 'credential' => 'Freelance art & academic tutor since 2018',
                 'bio' => "Michelle has been Happy Kid Arts and Tutorials' main freelance tutor and art teacher since 2018, teaching Pre-Kindergarten through High School students across all academic subjects as well as drawing and painting — including lessons adapted for children with mental challenges.",
                 'photo_path' => '/images/tutors/michelle-pila.jpg',
+                'owner' => true,
                 'specializations' => ['Reading', 'Writing', 'Math', 'English', 'Science', 'Filipino', 'Mapeh', 'AP', 'Drawing & Painting'],
                 'categories' => ['academic', 'arts'],
                 'experience' => [
