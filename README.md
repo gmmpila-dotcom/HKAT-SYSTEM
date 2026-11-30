@@ -41,6 +41,20 @@ To start over with a clean database: `php artisan migrate:fresh --seed`
 
 To look at the data, open `database/database.sqlite` in **DB Browser for SQLite**.
 
+## Backup and export
+
+- **Admin → Reports → Download database backup (.sql):** the whole database (tables, rows, indexes and triggers) as one `.sql` file.
+  To restore it, open DB Browser for SQLite → **File → Import → Database from SQL file**.
+- **Admin → Reports → Export sessions / payments (CSV):** spreadsheets that open in Excel or Google Sheets.
+- **From the terminal:** `php artisan hkat:export-sql` saves the same `.sql` file to `database/hkat_export.sql`.
+  Commit that file before making the submission ZIP so the ZIP includes a database export.
+
+## Database triggers
+
+`payment_status_history` is filled by two SQLite triggers (`payments_status_created` and
+`payments_status_changed`): every time a payment is created or its status changes, the database
+itself records the old and new status. SQLite has triggers but no stored procedures.
+
 ## Sample accounts
 
 All sample accounts use the password `testpass123`.

@@ -317,6 +317,7 @@ export default function Index({ range = 6, period, revenue, collection, status, 
             <Head title="Reports" />
 
             <div className="space-y-5 px-6 pb-12 pt-6 sm:px-8">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap gap-2" role="group" aria-label="Date range">
                     {RANGES.map(([value, label]) => (
                         <button key={value} type="button" onClick={() => setRange(value)} aria-pressed={range === value}
@@ -324,6 +325,13 @@ export default function Index({ range = 6, period, revenue, collection, status, 
                             {label}
                         </button>
                     ))}
+                </div>
+
+                <div className="flex flex-wrap gap-2" aria-label="Downloads">
+                    <a href={route('admin.exports.sessions')} className="rounded-xl border-[1.5px] border-black bg-white px-4 py-2 text-sm font-medium hover:bg-gray-50">Export sessions (CSV)</a>
+                    <a href={route('admin.exports.payments')} className="rounded-xl border-[1.5px] border-black bg-white px-4 py-2 text-sm font-medium hover:bg-gray-50">Export payments (CSV)</a>
+                    <a href={route('admin.backup.database')} className="rounded-xl border-[1.5px] border-[#006B6B] bg-[#006B6B] px-4 py-2 text-sm font-semibold text-white hover:opacity-90">Download database backup (.sql)</a>
+                </div>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
