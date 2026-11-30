@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Support\SafeWrite;
 
 class TutorDirectoryController extends Controller
 {
@@ -114,7 +115,7 @@ class TutorDirectoryController extends Controller
 
         $temporaryPassword = Str::random(12);
 
-        DB::transaction(function () use ($validated, $temporaryPassword) {
+        SafeWrite::run(function () use ($validated, $temporaryPassword) {
             $user = new User([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
@@ -131,7 +132,7 @@ class TutorDirectoryController extends Controller
                 'is_verified' => true,
                 'rating' => null,
             ]);
-        });
+        }, 'The new tutor couldn’t be saved. Please try again.');
 
         return redirect()->route('admin.tutors.index')
             ->with('status', 'tutor-added')

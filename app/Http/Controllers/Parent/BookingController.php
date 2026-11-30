@@ -18,6 +18,7 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Support\SafeWrite;
 
 class BookingController extends Controller
 {
@@ -321,7 +322,7 @@ class BookingController extends Controller
             throw \Illuminate\Validation\ValidationException::withMessages(['tutor_id' => 'This tutor does not teach that subject.']);
         }
 
-        DB::transaction(function () use ($student, $validated, $rateApplied) {
+        SafeWrite::run(function () use ($student, $validated, $rateApplied) {
             $session = TutoringSession::create([
                 'student_profile_id' => $student->id,
                 'tutor_id' => $validated['tutor_id'],
@@ -340,7 +341,7 @@ class BookingController extends Controller
                 'amount' => $rateApplied,
                 'status' => 'pending',
             ]);
-        });
+        }, 'Your booking couldn’t be saved, and nothing was charged. Please try again.');
 
         $tutor = User::findOrFail($validated['tutor_id']);
         $user->notify(new SessionStatusNotification(

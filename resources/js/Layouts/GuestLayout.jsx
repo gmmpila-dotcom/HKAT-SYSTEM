@@ -1,5 +1,6 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import { Link } from '@inertiajs/react';
+import DatabaseErrorBanner from '@/Components/DatabaseErrorBanner';
 
 export default function GuestLayout({ children }) {
     return (
@@ -11,6 +12,7 @@ export default function GuestLayout({ children }) {
             </div>
 
             <div className="mt-8 w-full overflow-hidden bg-white px-8 py-8 border border-gray-800 rounded-3xl shadow-sm sm:max-w-md">
+                <DatabaseErrorBanner />
                 {children}
             </div>
         </div>
