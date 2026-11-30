@@ -34,7 +34,9 @@ Then open http://127.0.0.1:8000.
 The database is rebuilt from code, so no database file needs to be shared:
 
 - `database/migrations/` creates every table, key and constraint.
-- `database/seeders/` adds sample accounts, children and tutors.
+- `database/seeders/` adds sample accounts, children, tutors, and sample sessions in every status
+  (past and upcoming, paid and unpaid, with tips, reviews, progress notes and one payroll payout),
+  dated relative to today so the dashboards and Reports always have data.
 - Starting prices come from `config/rates.php` and are copied into the `rate_bands` and `flat_rates` tables.
 
 To start over with a clean database: `php artisan migrate:fresh --seed`
