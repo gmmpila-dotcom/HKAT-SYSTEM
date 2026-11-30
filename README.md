@@ -10,7 +10,8 @@ tutors and reads reports.
 - **Database:** SQLite (one file: `database/database.sqlite`), schema in Laravel migrations
 - **Back end:** Laravel 13 (PHP 8.4), Eloquent ORM
 - **Front end:** React 18, Inertia.js 2, Tailwind CSS, Vite
-- **Payments and online classes:** PayMongo checkout, Jitsi Meet
+- **Payments:** mock payments (GCash, BPI or cash). No real money moves.
+- **Online classes:** Jitsi Meet
 - **Tests:** Pest
 
 ## Run it on your computer
@@ -73,7 +74,20 @@ All settings and keys go in `.env`, which is never uploaded to GitHub. `.env.exa
 
 - `APP_FRIENDLY_ERRORS=true` shows HKAT's friendly error pages even while `APP_DEBUG=true`.
   Database errors always get the friendly page. Every error is still written to `storage/logs/laravel.log`.
-- `PAYMONGO_SECRET_KEY` turns on online payments. Without it, the app uses cash and demo payments.
+- **PayMongo is switched off.** Leave `PAYMONGO_SECRET_KEY` empty (the default). See *How payments work* below.
+
+## How payments work
+
+HKAT uses **mock payments**, so no real money moves:
+
+1. The parent saves a payment method on **Billing**: GCash (mobile number), BPI (account number) or cash.
+2. The parent clicks **Pay**. The app marks the payment as paid, and the admin can then confirm the session.
+   For cash, the parent sends a cash request and the admin records the cash payment.
+
+The project also contains code for real online payments through **PayMongo** (a checkout page and a
+webhook that PayMongo calls when a payment succeeds). It is **switched off** and only turns on when
+`PAYMONGO_SECRET_KEY` is set in `.env`. Turning it on would need a PayMongo account, and a public
+HTTPS address for the webhook, because PayMongo can't reach a laptop running `php artisan serve`.
 
 ## Tests
 
