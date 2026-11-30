@@ -10,6 +10,7 @@ use App\Models\TutorProfile;
 use App\Models\User;
 use App\Notifications\SessionStatusNotification;
 use App\Support\RateCalculator;
+use App\Support\StandardRates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,7 +67,7 @@ class BookingController extends Controller
             'students' => StudentProfile::where('parent_id', $user->id)
                 ->get(['id', 'student_name', 'grade_level']),
             'onlinePaymentsEnabled' => ! empty(config('services.paymongo.secret_key')),
-            'standardRates' => config('rates'),
+            'standardRates' => StandardRates::all(),
         ]);
     }
 

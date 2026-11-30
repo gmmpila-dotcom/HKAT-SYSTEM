@@ -3,11 +3,17 @@
 namespace Tests\Feature;
 
 use App\Support\RateCalculator;
+use App\Support\StandardRates;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Tests\TestCase;
 
 class RateCalculatorTest extends TestCase
 {
+    // The standard prices live in the rate_bands and flat_rates tables.
+    use RefreshDatabase;
+
     public function test_each_grade_band_follows_the_price_list(): void
     {
         $this->assertSame(200.0, RateCalculator::hourly('Grade 1', 'Reading'));
@@ -58,5 +64,25 @@ class RateCalculatorTest extends TestCase
     {
         $this->assertSame(1.5, RateCalculator::hours('15:00', '16:30'));
         $this->assertSame(0.0, RateCalculator::hours('16:00', '15:00'));
+    }
+
+    public function test_prices_come_from_the_database(): void
+    {
+        $this->assertSame(250.0, RateCalculator::hourly('Grade 3', 'Math'));
+
+        DB::table('rate_bands')->where('min_grade', 1)->update(['core_per_hour' => 275]);
+        DB::table('flat_rates')->where('code', 'arts_painting')->update(['amount' => 1600]);
+        StandardRates::forget();
+
+        $this->assertSame(275.0, RateCalculator::hourly('Grade 3', 'Math'));
+        $this->assertSame(1600.0, RateCalculator::total('Grade 3', 'Painting', 'onsite', 2));
+    }
+
+    public function test_the_migration_copies_the_published_rate_card(): void
+    {
+        $this->assertSame(3, DB::table('rate_bands')->count());
+        $this->assertSame(4, DB::table('flat_rates')->count());
+        $this->assertSame(500.0, (float) StandardRates::get('special_teaching_per_session'));
+        $this->assertSame(1200.0, (float) StandardRates::get('arts.drawing'));
     }
 }

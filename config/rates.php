@@ -1,8 +1,12 @@
 <?php
 
 /*
- * Happy Kid Arts and Tutorials rate card (Philippine peso).
- * Single source of truth for the booking rate calculator.
+ * Happy Kid Arts and Tutorials published rate card (Philippine peso).
+ *
+ * These are only the STARTING values. The migration
+ * 2026_11_30_000002_create_standard_rate_tables copies them into the
+ * rate_bands and flat_rates tables, and the app reads the prices from
+ * the database from then on (App\Support\StandardRates).
  */
 return [
     // Tutorial rate per hour by grade band.
