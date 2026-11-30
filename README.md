@@ -1,58 +1,76 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# HKAT System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A booking, payment and tutor management system for **Happy Kid Arts and Tutorials**.
+Parents book and pay for their children's tutoring and arts sessions, tutors run their classes
+(on-site or online), and the admin confirms sessions, assigns tutors, records payments, pays
+tutors and reads reports.
 
-## About Laravel
+## Built with
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Database:** SQLite (one file: `database/database.sqlite`), schema in Laravel migrations
+- **Back end:** Laravel 13 (PHP 8.4), Eloquent ORM
+- **Front end:** React 18, Inertia.js 2, Tailwind CSS, Vite
+- **Payments and online classes:** PayMongo checkout, Jitsi Meet
+- **Tests:** Pest
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Run it on your computer
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+You need PHP 8.4, Composer and Node.js.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+npm install --legacy-peer-deps
+cp .env.example .env          # on Windows PowerShell: copy .env.example .env
+php artisan key:generate
+php artisan migrate --seed    # creates database/database.sqlite and fills it with sample data
+npm run build
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Then open http://127.0.0.1:8000.
 
-## Contributing
+## Recreate the database
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+The database is rebuilt from code, so no database file needs to be shared:
 
-## Code of Conduct
+- `database/migrations/` creates every table, key and constraint.
+- `database/seeders/` adds sample accounts, children and tutors.
+- Starting prices come from `config/rates.php` and are copied into the `rate_bands` and `flat_rates` tables.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+To start over with a clean database: `php artisan migrate:fresh --seed`
 
-## Security Vulnerabilities
+To look at the data, open `database/database.sqlite` in **DB Browser for SQLite**.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Sample accounts
 
-## License
+All sample accounts use the password `testpass123`.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+| Role | Email |
+|---|---|
+| Admin | admin@test.com |
+| Parent | parent1@test.com, parent2@test.com |
+| Tutor | tutor1@test.com, and the tutors in `RealTutorsSeeder` (for example michelle.pila@hkat.test) |
+
+## Settings
+
+All settings and keys go in `.env`, which is never uploaded to GitHub. `.env.example` lists them with empty values.
+
+- `APP_FRIENDLY_ERRORS=true` shows HKAT's friendly error pages even while `APP_DEBUG=true`.
+  Database errors always get the friendly page. Every error is still written to `storage/logs/laravel.log`.
+- `PAYMONGO_SECRET_KEY` turns on online payments. Without it, the app uses cash and demo payments.
+
+## Tests
+
+```bash
+php artisan test
+```
+
+## Making the submission ZIP
+
+```bash
+git archive --format=zip -o GroupName_ProjectTitle.zip HEAD
+```
+
+This packs the committed project files only, so `.env`, `vendor/`, `node_modules/` and the
+database file stay out. Files marked `export-ignore` in `.gitattributes` (AI-assistant settings
+and old notes) are left out too.

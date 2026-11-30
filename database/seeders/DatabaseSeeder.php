@@ -39,7 +39,7 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        $parent1 = User::create(['name' => 'Peachy Teacher', 'email' => 'teacherpeachy871@gmail.com', 'password' => $pw, 'role' => 'parent']);
+        $parent1 = User::create(['name' => 'Peachy Teacher', 'email' => 'parent1@test.com', 'password' => $pw, 'role' => 'parent']);
         $parent2 = User::create(['name' => 'Second Parent', 'email' => 'parent2@test.com', 'password' => $pw, 'role' => 'parent']);
 
         $now = now();
