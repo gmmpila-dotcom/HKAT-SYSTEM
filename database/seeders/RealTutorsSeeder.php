@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\Hash;
  * Login password for all seeded tutor accounts: testpass123
  * (same convention as your other test accounts — change before real launch)
  *
- * Lily Roma's email should be verified with her before production launch.
+ * Emails are test addresses (@hkat.test) so no real person's email is in the code.
+ * Use each tutor's real email only in the live database, never in this file.
  */
 class RealTutorsSeeder extends Seeder
 {
@@ -26,7 +27,7 @@ class RealTutorsSeeder extends Seeder
         $tutors = [
             [
                 'name' => 'Michelle Pila',
-                'email' => 'michellemendenillapila05@yahoo.com',
+                'email' => 'michelle.pila@hkat.test',
                 'credential' => 'Freelance art & academic tutor since 2018',
                 'bio' => "Michelle has been Happy Kid Arts and Tutorials' main freelance tutor and art teacher since 2018, teaching Pre-Kindergarten through High School students across all academic subjects as well as drawing and painting — including lessons adapted for children with mental challenges.",
                 'photo_path' => '/images/tutors/michelle-pila.jpg',
@@ -49,7 +50,7 @@ class RealTutorsSeeder extends Seeder
             ],
             [
                 'name' => 'Adrique Aldana',
-                'email' => 'adriqueaaldana@gmail.com',
+                'email' => 'adrique.aldana@hkat.test',
                 'credential' => 'BS Psychology · Clinical & HR intern · Shadow teacher experience',
                 'bio' => 'Adrique is a BS Psychology graduate with hands-on experience as a clinic assistant and shadow teacher, plus training in psychological first aid and disability sensitivity — bringing extra care and awareness to how he works with children.',
                 'photo_path' => '/images/tutors/adrique-aldana.jpg',
@@ -65,7 +66,7 @@ class RealTutorsSeeder extends Seeder
             ],
             [
                 'name' => 'Sandara Maye Cristin',
-                'email' => 'cristinsandaramayee@gmail.com',
+                'email' => 'sandara.cristin@hkat.test',
                 'credential' => 'BS Psychology, CHRA · Clinical intern · Disability sensitivity trained',
                 'bio' => 'Sandara is a BS Psychology graduate and Certified Human Resource Associate with clinical internship experience and multiple disability-sensitivity trainings — background that translates into patient, aware teaching with children of all needs.',
                 'photo_path' => '/images/tutors/sandara-cristin.jpg',
@@ -81,7 +82,7 @@ class RealTutorsSeeder extends Seeder
             ],
             [
                 'name' => 'Angelique Aldana',
-                'email' => 'aaldanajlk17@gmail.com',
+                'email' => 'angelique.aldana@hkat.test',
                 'credential' => 'BS Occupational Therapy student · Assistant private tutor',
                 'bio' => 'Angelique is a college student pursuing Occupational Therapy who has already worked as an assistant private tutor and photographer/editor for Happy Kid Arts, bringing organization and patience to her sessions with students.',
                 'photo_path' => '/images/tutors/angelique-aldana.jpg',
@@ -95,7 +96,7 @@ class RealTutorsSeeder extends Seeder
             ],
             [
                 'name' => 'Glenn Michael Pila',
-                'email' => 'glennmichaelpila5@gmail.com',
+                'email' => 'glenn.pila@hkat.test',
                 'credential' => 'Art teacher & video editor since 2021 · Award-winning illustrator',
                 'bio' => "Glenn has taught art and edited video content for Happy Kid Arts since 2021. His drawing and painting have been featured in several exhibits, including Luna Galleria and Neoma Gallery's international virtual showcases.",
                 'photo_path' => '/images/tutors/glenn-pila.jpg',
@@ -110,7 +111,7 @@ class RealTutorsSeeder extends Seeder
             ],
             [
                 'name' => 'Maria Victoria Roaquin-De Leon',
-                'email' => 'meanne3363@gmail.com',
+                'email' => 'maria.deleon@hkat.test',
                 'credential' => 'TEFL/TESOL/TEYL certified · English instructor since 2007',
                 'bio' => "Maria Victoria has taught English for nearly two decades, from junior high classrooms to online ESL lessons for adult learners abroad. She's TEFL, TESOL, and TEYL certified and currently runs her own tutorial center.",
                 'photo_path' => '/images/tutors/maria-victoria.jpg',
@@ -125,7 +126,7 @@ class RealTutorsSeeder extends Seeder
             ],
             [
                 'name' => 'Lily Roma',
-                'email' => 'lily.roma@happykidarts.com',
+                'email' => 'lily.roma@hkat.test',
                 'credential' => 'Certified in Beginner Chinese (Mandarin & Hokkien) · Conversational fluency & practical vocabulary training',
                 'bio' => 'Lily completed a beginner-level Mandarin and Hokkien language training program, developing conversational fluency and practical vocabulary for everyday communication — a great fit for students starting their Chinese language journey.',
                 'photo_path' => '/images/tutors/lily-roma.jpg',
