@@ -49,5 +49,6 @@ class DatabaseSeeder extends Seeder
             ['parent_id' => $parent2->id, 'student_name' => 'Nina', 'grade_level' => 'Grade 2', 'created_at' => $now, 'updated_at' => $now],
         ]);
         $this->call(RealTutorsSeeder::class);
+        $this->call(DemoSessionsSeeder::class);
     }
 }
