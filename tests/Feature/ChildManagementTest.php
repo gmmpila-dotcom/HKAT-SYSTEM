@@ -42,3 +42,46 @@ test('only parents can manage children', function () {
 
     $this->actingAs($tutor)->post(route('parent.children.store'), ['student_name' => 'X', 'grade_level' => 'Grade 1'])->assertForbidden();
 });
+test('a parent can remove their own child who has no sessions', function () {
+    $parent = User::factory()->create(['role' => 'parent']);
+    $child = StudentProfile::create(['parent_id' => $parent->id, 'student_name' => 'Leo', 'grade_level' => 'Grade 3']);
+
+    $this->actingAs($parent)->delete(route('parent.children.destroy', $child))->assertSessionHasNoErrors();
+
+    expect(StudentProfile::find($child->id))->toBeNull();
+});
+
+test('a child with booked sessions cannot be removed and the reason is shown', function () {
+    $parent = User::factory()->create(['role' => 'parent']);
+    $tutor = User::factory()->create(['role' => 'tutor']);
+    $child = StudentProfile::create(['parent_id' => $parent->id, 'student_name' => 'Mika', 'grade_level' => 'Grade 4']);
+    \App\Models\TutoringSession::create([
+        'student_profile_id' => $child->id, 'tutor_id' => $tutor->id, 'subject' => 'Math', 'session_type' => '1on1',
+        'location_type' => 'onsite', 'session_date' => now()->toDateString(), 'start_time' => '09:00', 'end_time' => '10:00',
+        'rate_applied' => 300, 'status' => 'pending',
+    ]);
+
+    $this->actingAs($parent)->from(route('parent.children.index'))
+        ->delete(route('parent.children.destroy', $child))
+        ->assertSessionHasErrors('child');
+
+    expect(StudentProfile::find($child->id))->not->toBeNull();
+});
+
+test('a parent cannot remove another parent child', function () {
+    $owner = User::factory()->create(['role' => 'parent']);
+    $other = User::factory()->create(['role' => 'parent']);
+    $child = StudentProfile::create(['parent_id' => $owner->id, 'student_name' => 'Nina', 'grade_level' => 'Grade 2']);
+
+    $this->actingAs($other)->delete(route('parent.children.destroy', $child))->assertForbidden();
+
+    expect(StudentProfile::find($child->id))->not->toBeNull();
+});
+
+test('the children page says which children have sessions', function () {
+    $parent = User::factory()->create(['role' => 'parent']);
+    StudentProfile::create(['parent_id' => $parent->id, 'student_name' => 'Leo', 'grade_level' => 'Grade 3']);
+
+    $this->actingAs($parent)->get(route('parent.children.index'))
+        ->assertInertia(fn ($page) => $page->where('children.0.sessions_count', 0));
+});

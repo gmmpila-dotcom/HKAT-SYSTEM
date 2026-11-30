@@ -100,6 +100,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/parent/children', [\App\Http\Controllers\Parent\ChildController::class, 'index'])->name('parent.children.index');
     Route::post('/parent/children', [\App\Http\Controllers\Parent\ChildController::class, 'store'])->name('parent.children.store');
     Route::patch('/parent/children/{studentProfile}', [\App\Http\Controllers\Parent\ChildController::class, 'update'])->name('parent.children.update');
+    Route::delete('/parent/children/{studentProfile}', [\App\Http\Controllers\Parent\ChildController::class, 'destroy'])->name('parent.children.destroy');
     Route::post('/parent/sessions/{session}/review', [ReviewController::class, 'store'])->name('parent.sessions.review');
 
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
