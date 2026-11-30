@@ -21,7 +21,7 @@ class PayrollController extends Controller
         $sessions = TutoringSession::where('status', 'completed')
             ->whereHas('payment', fn ($q) => $q->where('status', 'paid'))
             ->whereNotIn('id', DB::table('payouts')->pluck('session_id'))
-            ->with(['tutor:id,name', 'tutor.tutorProfile:id,user_id,gcash_number', 'payment:id,session_id,amount,tip_amount', 'studentProfile:id,student_name'])
+            ->with(['tutor:id,name,is_owner', 'tutor.tutorProfile:id,user_id,gcash_number', 'payment:id,session_id,amount,tip_amount', 'studentProfile:id,student_name'])
             ->orderBy('session_date')
             ->get();
 
