@@ -172,7 +172,7 @@ class ReportController extends Controller
         $ratings = Review::query()->select('tutor_id', DB::raw('avg(rating) as rating'), DB::raw('count(*) as reviews'))
             ->groupBy('tutor_id')->get()->keyBy('tutor_id');
 
-        return User::where('role', 'tutor')->orderBy('name')->get(['id', 'name'])
+        return User::where('role', 'tutor')->orderBy('name')->get(['id', 'name', 'is_owner'])
             ->map(function (User $tutor) use ($sessions, $owedSessions, $ratings) {
                 $mine = $sessions->where('tutor_id', $tutor->id);
                 $done = $mine->where('status', 'completed');
@@ -184,6 +184,7 @@ class ReportController extends Controller
                 });
                 $owed = ($owedSessions->get($tutor->id) ?? collect())->sum(fn ($s) => PayrollCalculator::tutorShare((float) $s->payment->amount, $s->tutor) + (float) ($s->payment->tip_amount ?? 0));
                 $rating = $ratings->get($tutor->id);
+                $owner = PayrollCalculator::isOwner($tutor);
 
                 return [
                     'id' => $tutor->id,
@@ -194,7 +195,9 @@ class ReportController extends Controller
                     'revenue' => round((float) $mine->filter(fn ($s) => $s->payment?->status === 'paid')->sum(fn ($s) => (float) $s->payment->amount), 2),
                     'rating' => $rating ? round((float) $rating->rating, 1) : null,
                     'reviews' => $rating ? (int) $rating->reviews : 0,
-                    'owed' => round((float) $owed, 2),
+                    'owner' => $owner,
+                    // The owner keeps 100% and isn't paid out, same as the Payroll page.
+                    'owed' => $owner ? 0.0 : round((float) $owed, 2),
                 ];
             })
             ->values();

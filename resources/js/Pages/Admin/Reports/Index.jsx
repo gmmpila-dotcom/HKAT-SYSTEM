@@ -270,7 +270,7 @@ function TutorTable({ tutors }) {
                             <td className="px-2 py-3 text-right tabular-nums">{t.upcoming}</td>
                             <td className="whitespace-nowrap px-2 py-3 text-right tabular-nums">{peso(t.revenue)}</td>
                             <td className="whitespace-nowrap px-2 py-3 text-right tabular-nums">{t.rating !== null ? t.rating.toFixed(1) + ' ★' : <span className="text-gray-500">No reviews</span>}</td>
-                            <td className="whitespace-nowrap px-2 py-3 text-right font-semibold tabular-nums">{peso(t.owed)}</td>
+                            <td className="whitespace-nowrap px-2 py-3 text-right font-semibold tabular-nums">{t.owner ? <span className="font-normal text-gray-600">Owner</span> : peso(t.owed)}</td>
                             <td className="w-40 px-2 py-3"><Bar value={t.hours} max={maxLoad} color={t.hours / maxLoad > 0.85 && t.hours > 0 ? C.coral : C.teal} height="h-3" /></td>
                         </tr>
                     ))}

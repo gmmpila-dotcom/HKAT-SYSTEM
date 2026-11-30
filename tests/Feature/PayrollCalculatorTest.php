@@ -11,8 +11,8 @@ test('a normal tutor gets 40 percent and the admin 60', function () {
     expect(PayrollCalculator::tutorShare(1200, $tutor))->toBe(480.0);
 });
 
-test('Michelle the owner gets 100 percent', function () {
-    $owner = User::factory()->create(['role' => 'tutor', 'name' => 'Michelle Pila']);
+test('the owner gets 100 percent', function () {
+    $owner = User::factory()->create(['role' => 'tutor', 'name' => 'Michelle Pila', 'is_owner' => true]);
 
     expect(PayrollCalculator::tutorShare(550, $owner))->toBe(550.0);
     expect(PayrollCalculator::adminShare(550, $owner))->toBe(0.0);
@@ -22,4 +22,12 @@ test('amounts round to the centavo', function () {
     $tutor = User::factory()->create(['role' => 'tutor', 'name' => 'Sandara Cristin']);
 
     expect(PayrollCalculator::tutorShare(333.33, $tutor))->toBe(133.33);
+});
+
+test('the owner is read from the database, not from the name', function () {
+    $sameName = User::factory()->create(['role' => 'tutor', 'name' => 'Michelle Pila']);
+    $owner = User::factory()->create(['role' => 'tutor', 'name' => 'Someone Else', 'is_owner' => true]);
+
+    expect(PayrollCalculator::isOwner($sameName))->toBeFalse()
+        ->and(PayrollCalculator::isOwner($owner))->toBeTrue();
 });
