@@ -13,7 +13,13 @@ return new class extends Migration
         });
     }
 
+    /**
+     * Intentionally left empty: the old column only allowed "onsite" and "home",
+     * so changing it back would break every online session already saved.
+     * Only the rollback step changed here; the table itself is untouched.
+     */
     public function down(): void
     {
+        //
     }
 };
