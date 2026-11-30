@@ -27,11 +27,24 @@ beforeEach(function () {
 });
 
 test('a page shows the friendly database page when the database cannot be reached', function () {
+    config(['app.debug' => false]);
+
     $this->get('/_test/db-down')
         ->assertStatus(503)
         ->assertSee('We can’t reach the database right now', false)
         ->assertSee('Try again')
+        ->assertDontSee('Technical details')
         ->assertDontSee('select * from users');
+});
+
+test('technical details appear on the friendly page only while debugging', function () {
+    config(['app.debug' => true]);
+
+    $this->get('/_test/db-down')
+        ->assertStatus(503)
+        ->assertSee('We can’t reach the database right now', false)
+        ->assertSee('Technical details')
+        ->assertSee('unable to open database file');
 });
 
 test('an Inertia visit reloads the page in full so the friendly page shows', function () {
