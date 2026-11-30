@@ -102,3 +102,14 @@ test('database errors get plain messages', function () {
         ->and(DatabaseErrors::friendlyWriteMessage(new QueryException('sqlite', 'delete', [], new PDOException('FOREIGN KEY constraint failed'))))
         ->toBe('This is linked to other records, so it can’t be changed or removed.');
 });
+
+test('a locked database gets its own plain message', function () {
+    config(['app.debug' => false]);
+    Route::middleware('web')->get('/_test/db-locked', fn () => throw new QueryException('sqlite', 'update sessions', [], new PDOException('SQLSTATE[HY000]: General error: 5 database is locked')));
+
+    $this->get('/_test/db-locked')
+        ->assertStatus(503)
+        ->assertSee('The database is busy right now');
+
+    expect(config('database.connections.sqlite.busy_timeout'))->toBe(5000);
+});

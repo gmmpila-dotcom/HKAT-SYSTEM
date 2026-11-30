@@ -53,10 +53,22 @@ class DatabaseErrors
         return false;
     }
 
+    /** The database file is locked by another program, such as DB Browser with unsaved changes. */
+    public static function isLocked(Throwable $e): bool
+    {
+        $message = strtolower($e->getMessage().' '.($e->getPrevious()?->getMessage() ?? ''));
+
+        return str_contains($message, 'database is locked') || str_contains($message, 'database table is locked');
+    }
+
     /** A message a user can act on, for a write that failed. */
     public static function friendlyWriteMessage(Throwable $e, string $fallback = 'We couldn’t save that because of a database problem. Please try again.'): string
     {
         $message = strtolower($e->getMessage());
+
+        if (self::isLocked($e)) {
+            return 'The database is busy right now, so nothing was saved. Please try again in a moment.';
+        }
 
         if (self::isConnectionProblem($e)) {
             return 'We can’t reach the database right now, so nothing was saved. Please try again in a minute.';

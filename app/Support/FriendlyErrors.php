@@ -73,6 +73,7 @@ class FriendlyErrors
     public static function content(int $status, bool $database, ?Throwable $e = null): array
     {
         [$title, $message] = match (true) {
+            $database && DatabaseErrors::isLocked($e) => ['The database is busy right now', 'Another program is using the database file at the moment, for example DB Browser with unsaved changes. Please try again in a moment.'],
             $database && DatabaseErrors::isConnectionProblem($e) => ['We can’t reach the database right now', 'Your data is safe. The app can’t connect to its database at the moment. Please try again in a minute.'],
             $database => ['We couldn’t load this page', 'The database couldn’t finish loading this page. Please try again in a minute.'],
             $status === 404 => ['That page doesn’t exist', 'The link may be old or mistyped.'],
