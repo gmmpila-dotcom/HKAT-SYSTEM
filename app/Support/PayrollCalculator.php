@@ -8,9 +8,10 @@ class PayrollCalculator
 {
     public const TUTOR_SHARE = 0.40;
 
+    /** The studio owner is marked in the database (users.is_owner). */
     public static function isOwner(?User $tutor): bool
     {
-        return $tutor !== null && str_contains(strtolower($tutor->name), 'michelle pila');
+        return (bool) $tutor?->is_owner;
     }
 
     /** Tutor's share of the session price (owner keeps 100%). */

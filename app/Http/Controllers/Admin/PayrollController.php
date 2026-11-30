@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\TutoringSession;
+use App\Models\User;
 use App\Support\PayrollCalculator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ class PayrollController extends Controller
         $sessions = TutoringSession::where('status', 'completed')
             ->whereHas('payment', fn ($q) => $q->where('status', 'paid'))
             ->whereNotIn('id', DB::table('payouts')->pluck('session_id'))
-            ->with(['tutor:id,name', 'tutor.tutorProfile:id,user_id,gcash_number', 'payment:id,session_id,amount,tip_amount', 'studentProfile:id,student_name'])
+            ->with(['tutor:id,name,is_owner', 'tutor.tutorProfile:id,user_id,gcash_number', 'payment:id,session_id,amount,tip_amount', 'studentProfile:id,student_name'])
             ->orderBy('session_date')
             ->get();
 
@@ -54,7 +55,7 @@ class PayrollController extends Controller
                 'total_owed' => round($rows->sum('owed'), 2),
                 'admin_total' => round($rows->sum('admin_share'), 2),
             ];
-        })->values();
+        })->reject(fn ($t) => $t['owner'])->values();
 
         $history = DB::table('payouts')->join('users', 'users.id', '=', 'payouts.tutor_id')
             ->orderByDesc('payouts.paid_at')->limit(30)
@@ -68,6 +69,11 @@ class PayrollController extends Controller
         $this->adminOnly($request);
 
         $data = $request->validate(['reference' => ['required', 'string', 'max:100']]);
+
+        // The owner keeps 100% of their sessions, so there is nothing to pay out.
+        if (PayrollCalculator::isOwner(User::find($tutor))) {
+            return back();
+        }
 
         $sessions = TutoringSession::where('tutor_id', $tutor)
             ->where('status', 'completed')

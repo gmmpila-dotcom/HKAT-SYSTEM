@@ -30,6 +30,7 @@ class RealTutorsSeeder extends Seeder
                 'credential' => 'Freelance art & academic tutor since 2018',
                 'bio' => "Michelle has been Happy Kid Arts and Tutorials' main freelance tutor and art teacher since 2018, teaching Pre-Kindergarten through High School students across all academic subjects as well as drawing and painting — including lessons adapted for children with mental challenges.",
                 'photo_path' => '/images/tutors/michelle-pila.jpg',
+                'owner' => true,
                 'specializations' => ['Reading', 'Writing', 'Math', 'English', 'Science', 'Filipino', 'Mapeh', 'AP', 'Drawing & Painting'],
                 'categories' => ['academic', 'arts'],
                 'experience' => [
@@ -146,6 +147,11 @@ class RealTutorsSeeder extends Seeder
                     'email_verified_at' => now(),
                 ]
             );
+
+            // The studio owner is stored in the database, not detected by name.
+            if (! empty($t['owner']) && ! $user->is_owner) {
+                $user->forceFill(['is_owner' => true])->save();
+            }
 
             TutorProfile::updateOrCreate(
                 ['user_id' => $user->id],

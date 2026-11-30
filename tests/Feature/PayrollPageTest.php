@@ -6,10 +6,10 @@ use App\Models\TutoringSession;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-function payrollSession(string $tutorName, float $amount, float $tip = 0): array
+function payrollSession(string $tutorName, float $amount, float $tip = 0, bool $owner = false): array
 {
     $parent = User::factory()->create(['role' => 'parent']);
-    $tutor = User::factory()->create(['role' => 'tutor', 'name' => $tutorName]);
+    $tutor = User::factory()->create(['role' => 'tutor', 'name' => $tutorName, 'is_owner' => $owner]);
     $student = StudentProfile::create(['parent_id' => $parent->id, 'student_name' => 'Kid', 'grade_level' => 'Grade 3']);
     $session = TutoringSession::create([
         'student_profile_id' => $student->id, 'tutor_id' => $tutor->id, 'subject' => 'Math', 'session_type' => '1on1',
@@ -33,12 +33,29 @@ test('payroll lists the tutor share plus the full tip', function () {
         ->where('tutors.0.total_owed', fn ($v) => (float) $v === 230.0));
 });
 
-test('the owner gets the whole price', function () {
+test('the owner is not listed in payroll', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    payrollSession('Michelle Pila', 550, owner: true);
+
+    $this->actingAs($admin)->get(route('admin.payroll.index'))->assertInertia(fn ($page) => $page
+        ->has('tutors', 0));
+});
+
+test('the owner cannot be paid out', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    [$owner] = payrollSession('Michelle Pila', 550, owner: true);
+
+    $this->actingAs($admin)->post(route('admin.payroll.pay', $owner->id), ['reference' => 'GC999']);
+    expect(DB::table('payouts')->count())->toBe(0);
+});
+
+test('a tutor named like the owner is not treated as the owner', function () {
     $admin = User::factory()->create(['role' => 'admin']);
     payrollSession('Michelle Pila', 550);
 
     $this->actingAs($admin)->get(route('admin.payroll.index'))->assertInertia(fn ($page) => $page
-        ->where('tutors.0.total_owed', fn ($v) => (float) $v === 550.0));
+        ->has('tutors', 1)
+        ->where('tutors.0.total_owed', fn ($v) => (float) $v === 220.0));
 });
 
 test('marking paid records a payout once and clears the list', function () {
