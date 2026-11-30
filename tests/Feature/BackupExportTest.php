@@ -67,8 +67,19 @@ test('an admin can export sessions and payments as CSV', function () {
     $sessions = $this->actingAs($admin)->get(route('admin.exports.sessions'))->assertOk()->streamedContent();
     $payments = $this->actingAs($admin)->get(route('admin.exports.payments'))->assertOk()->streamedContent();
 
-    expect($sessions)->toContain('Session ID,Date,Start')->toContain('Niño')->toContain('Ana Tutor')
-        ->and($payments)->toContain('Payment ID,Session ID')->toContain('Juan Dela Cruz')->toContain('pending');
+    // Read the files the way a spreadsheet would (headers with spaces are quoted).
+    $rows = fn (string $csv) => array_map('str_getcsv', array_values(array_filter(explode("\n", ltrim($csv, "\xEF\xBB\xBF")))));
+    $sessionRows = $rows($sessions);
+    $paymentRows = $rows($payments);
+
+    expect($sessionRows[0])->toBe(['Session ID', 'Date', 'Start', 'End', 'Student', 'Parent', 'Tutor', 'Subject', 'Type', 'Location', 'Price (PHP)', 'Status'])
+        ->and($sessionRows[1][1])->toBe(now()->toDateString())
+        ->and($sessionRows[1][4])->toBe('Niño')
+        ->and($sessionRows[1][6])->toBe('Ana Tutor')
+        ->and($paymentRows[0][0])->toBe('Payment ID')
+        ->and($paymentRows[1][2])->toBe(now()->toDateString())
+        ->and($paymentRows[1][4])->toBe('Juan Dela Cruz')
+        ->and($paymentRows[1][7])->toBe('pending');
 });
 
 test('only admins can download backups and exports', function () {

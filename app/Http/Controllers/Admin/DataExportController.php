@@ -34,7 +34,7 @@ class DataExportController extends Controller
             ->leftJoin('users as t', 't.id', '=', 's.tutor_id')
             ->orderBy('s.session_date')->orderBy('s.start_time')
             ->select([
-                's.id', 's.session_date', 's.start_time', 's.end_time', 'st.student_name', 'p.name as parent',
+                's.id', DB::raw('date(s.session_date) as session_date'), 's.start_time', 's.end_time', 'st.student_name', 'p.name as parent',
                 't.name as tutor', 's.subject', 's.session_type', 's.location_type', 's.rate_applied', 's.status',
             ]);
 
@@ -51,7 +51,7 @@ class DataExportController extends Controller
             ->leftJoin('users as p', 'p.id', '=', 'st.parent_id')
             ->orderBy('pay.id')
             ->select([
-                'pay.id', 'pay.session_id', 's.session_date', 'st.student_name', 'p.name as parent', 'pay.amount',
+                'pay.id', 'pay.session_id', DB::raw('date(s.session_date) as session_date'), 'st.student_name', 'p.name as parent', 'pay.amount',
                 'pay.tip_amount', 'pay.status', 'pay.method_label', 'pay.paid_at',
             ]);
 
