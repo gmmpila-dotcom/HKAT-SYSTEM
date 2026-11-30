@@ -1,5 +1,5 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
@@ -60,9 +60,42 @@ function ChildForm({ child, grades, onClose }) {
     );
 }
 
+function RemoveChild({ child }) {
+    const [confirming, setConfirming] = useState(false);
+    const [busy, setBusy] = useState(false);
+
+    if (child.sessions_count > 0) {
+        return <span className="text-sm text-gray-700">Has booked sessions, so it can’t be removed</span>;
+    }
+
+    if (!confirming) {
+        return (
+            <button type="button" onClick={() => setConfirming(true)} className="rounded-xl border-[1.5px] border-red-700 bg-white px-4 py-2 text-red-700 hover:bg-red-50">
+                Remove
+            </button>
+        );
+    }
+
+    const remove = () => {
+        setBusy(true);
+        router.delete(route('parent.children.destroy', child.id), { preserveScroll: true, onFinish: () => setBusy(false) });
+    };
+
+    return (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={'Remove ' + child.student_name}>
+            <span className="text-sm">Remove {child.student_name}? This can’t be undone.</span>
+            <button type="button" disabled={busy} onClick={remove} className="rounded-xl border-[1.5px] border-red-700 bg-red-700 px-4 py-2 text-white hover:bg-red-800 disabled:opacity-60">
+                {busy ? 'Removing...' : 'Remove ' + child.student_name}
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} className="rounded-xl border-[1.5px] border-black bg-white px-4 py-2">Keep</button>
+        </div>
+    );
+}
+
 export default function Children({ children = [], grades = [] }) {
     const [editing, setEditing] = useState(null);
     const [adding, setAdding] = useState(false);
+    const { errors = {} } = usePage().props;
 
     return (
         <AuthenticatedLayout
@@ -77,6 +110,8 @@ export default function Children({ children = [], grades = [] }) {
             <div className="space-y-6 px-6 pb-12 pt-6 sm:px-8">
                 <button type="button" onClick={() => setAdding(true)} className="rounded-xl border-[1.5px] border-black bg-[#EAF1D1] px-5 py-2 hover:opacity-80">+ Add a child</button>
 
+                {errors.child && <p role="alert" className="rounded-2xl border-[1.5px] border-[#B03030] bg-[#FBE3E3] px-4 py-3 text-[#6B1B1B]">{errors.child}</p>}
+
                 {children.length === 0 && <p className="text-gray-800">No child registered yet.</p>}
 
                 <div className="grid gap-4 md:grid-cols-2">
@@ -87,7 +122,10 @@ export default function Children({ children = [], grades = [] }) {
                                 <div className="truncate text-2xl font-bold" style={FONT_HEAD}>{c.student_name}</div>
                                 <div className="text-lg">{readable(c.grade_level)}</div>
                             </div>
-                            <button type="button" onClick={() => setEditing(c)} className="rounded-xl border-[1.5px] border-black bg-white px-4 py-2 hover:opacity-80">Edit</button>
+                            <div className="flex flex-col items-end gap-2">
+                                <button type="button" onClick={() => setEditing(c)} className="rounded-xl border-[1.5px] border-black bg-white px-4 py-2 hover:opacity-80">Edit</button>
+                                <RemoveChild child={c} />
+                            </div>
                         </div>
                     ))}
                 </div>
