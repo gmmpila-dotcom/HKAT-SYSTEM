@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Support\SafeWrite;
 
 class PayrollController extends Controller
 {
@@ -75,7 +76,7 @@ class PayrollController extends Controller
             ->with(['tutor', 'payment'])
             ->get();
 
-        DB::transaction(function () use ($sessions, $tutor, $data) {
+        SafeWrite::run(function () use ($sessions, $tutor, $data) {
             foreach ($sessions as $s) {
                 $amount = PayrollCalculator::tutorShare((float) $s->payment->amount, $s->tutor) + (float) ($s->payment->tip_amount ?? 0);
                 DB::table('payouts')->insert([
@@ -88,7 +89,7 @@ class PayrollController extends Controller
                     'updated_at' => now(),
                 ]);
             }
-        });
+        }, 'The payout couldn’t be recorded, so no sessions were marked as paid out. Please try again.');
 
         return back()->with('status', 'payout-recorded');
     }

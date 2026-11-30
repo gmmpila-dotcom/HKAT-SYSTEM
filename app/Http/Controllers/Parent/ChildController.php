@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Support\SafeWrite;
 
 class ChildController extends Controller
 {
@@ -33,7 +34,7 @@ class ChildController extends Controller
             'grade_level' => ['required', Rule::in(self::GRADES)],
         ]);
 
-        StudentProfile::create(['parent_id' => $request->user()->id] + $data);
+        SafeWrite::run(fn () => StudentProfile::create(['parent_id' => $request->user()->id] + $data), 'Your child’s profile couldn’t be saved. Please try again.');
 
         return back()->with('status', 'child-added');
     }
@@ -51,7 +52,7 @@ class ChildController extends Controller
             'grade_level' => ['required', Rule::in(self::GRADES)],
         ]);
 
-        $studentProfile->update($data);
+        SafeWrite::run(fn () => $studentProfile->update($data), 'Your changes couldn’t be saved. Please try again.');
 
         return back()->with('status', 'child-updated');
     }

@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Support\SafeWrite;
 
 class SessionController extends Controller
 {
@@ -45,18 +46,21 @@ class SessionController extends Controller
         }
 
         $payment->load('session.studentProfile.parent', 'session.tutor');
-        $payment->update([
-            'status' => 'paid',
-            'paid_at' => now(),
-        ]);
 
-        $this->notifyParticipants(
-            $payment->session,
-            'Payment marked as paid',
-            'Your session payment has been marked as paid. It is ready for confirmation.',
-            route('parent.billing.index'),
-            route('tutor.dashboard'),
-        );
+        SafeWrite::run(function () use ($payment) {
+            $payment->update([
+                'status' => 'paid',
+                'paid_at' => now(),
+            ]);
+
+            $this->notifyParticipants(
+                $payment->session,
+                'Payment marked as paid',
+                'Your session payment has been marked as paid. It is ready for confirmation.',
+                route('parent.billing.index'),
+                route('tutor.dashboard'),
+            );
+        }, 'The payment couldn’t be marked as paid. Please try again.');
 
         return redirect()->back()->with('status', 'payment-marked-paid');
     }
@@ -75,15 +79,17 @@ class SessionController extends Controller
             ]);
         }
 
-        $session->update(['status' => 'confirmed']);
+        SafeWrite::run(function () use ($session) {
+            $session->update(['status' => 'confirmed']);
 
-        $this->notifyParticipants(
-            $session,
-            'Session confirmed',
-            'Your tutoring session has been confirmed.',
-            route('parent.dashboard'),
-            route('tutor.dashboard'),
-        );
+            $this->notifyParticipants(
+                $session,
+                'Session confirmed',
+                'Your tutoring session has been confirmed.',
+                route('parent.dashboard'),
+                route('tutor.dashboard'),
+            );
+        }, 'The session couldn’t be confirmed. Please try again.');
 
         return redirect()->back()->with('status', 'session-confirmed');
     }
@@ -100,15 +106,17 @@ class SessionController extends Controller
             ]);
         }
 
-        $session->update(['status' => 'completed']);
+        SafeWrite::run(function () use ($session) {
+            $session->update(['status' => 'completed']);
 
-        $this->notifyParticipants(
-            $session,
-            'Session completed',
-            'Your tutoring session has been marked as completed.',
-            route('parent.progress.index'),
-            route('tutor.dashboard'),
-        );
+            $this->notifyParticipants(
+                $session,
+                'Session completed',
+                'Your tutoring session has been marked as completed.',
+                route('parent.progress.index'),
+                route('tutor.dashboard'),
+            );
+        }, 'The session couldn’t be marked as completed. Please try again.');
 
         return redirect()->back()->with('status', 'session-completed');
     }
@@ -125,15 +133,17 @@ class SessionController extends Controller
             ]);
         }
 
-        $session->update(['status' => 'cancelled']);
+        SafeWrite::run(function () use ($session) {
+            $session->update(['status' => 'cancelled']);
 
-        $this->notifyParticipants(
-            $session,
-            'Session cancelled',
-            'Your tutoring session has been cancelled by an administrator.',
-            route('parent.dashboard'),
-            route('tutor.dashboard'),
-        );
+            $this->notifyParticipants(
+                $session,
+                'Session cancelled',
+                'Your tutoring session has been cancelled by an administrator.',
+                route('parent.dashboard'),
+                route('tutor.dashboard'),
+            );
+        }, 'The session couldn’t be cancelled. Please try again.');
 
         return redirect()->back()->with('status', 'session-cancelled');
     }

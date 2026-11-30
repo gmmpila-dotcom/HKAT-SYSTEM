@@ -29,4 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // HKAT's friendly error pages (database down, failed saves, 404, 403, 419, 500).
+        $exceptions->render(fn (Throwable $e, Request $request) => \App\Support\FriendlyErrors::render($e, $request));
     })->create();

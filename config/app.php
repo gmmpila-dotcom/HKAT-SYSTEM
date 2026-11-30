@@ -42,6 +42,14 @@ return [
     'debug' => (bool) env('APP_DEBUG', false),
 
     /*
+    | Show HKAT's friendly error pages even when APP_DEBUG is true.
+    | Database errors always get the friendly page. Set to false to see
+    | Laravel's technical error screen for other errors while developing.
+    */
+
+    'friendly_errors' => (bool) env('APP_FRIENDLY_ERRORS', true),
+
+    /*
     |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------

@@ -2,6 +2,7 @@ import { teacherName } from '@/utils/teacherName';
 import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import NotificationBell from '@/Components/NotificationBell';
+import DatabaseErrorBanner from '@/Components/DatabaseErrorBanner';
 
 const NAV = {
     parent: [
@@ -177,6 +178,7 @@ export default function AuthenticatedLayout({ header, children }) {
                     </div>
                 </header>
 
+                <DatabaseErrorBanner />
                 <main>{children}</main>
 
                 <nav className="fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t-[1.5px] border-black bg-[#B3DFDF] md:hidden">
