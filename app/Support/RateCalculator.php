@@ -23,7 +23,7 @@ class RateCalculator
     /** Grade band for a stored grade level such as "Grade 3". */
     public static function band(string $gradeLevel): array
     {
-        $bands = config('rates.bands');
+        $bands = StandardRates::get('bands');
 
         if (preg_match('/\d+/', $gradeLevel, $match)) {
             $grade = (int) $match[0];
@@ -61,11 +61,11 @@ class RateCalculator
     public static function artsPrice(string $subject): ?float
     {
         if (preg_match('/paint/i', $subject)) {
-            return (float) config('rates.arts.painting');
+            return (float) StandardRates::get('arts.painting');
         }
 
         if (preg_match('/draw/i', $subject)) {
-            return (float) config('rates.arts.drawing');
+            return (float) StandardRates::get('arts.drawing');
         }
 
         return null;
@@ -75,7 +75,7 @@ class RateCalculator
     {
         $subject = strtolower(trim($subject));
 
-        foreach (config('rates.core_subjects') as $core) {
+        foreach (StandardRates::get('core_subjects') as $core) {
             if (str_starts_with($subject, $core)) {
                 return true;
             }
@@ -103,7 +103,7 @@ class RateCalculator
         $rate = $own !== null ? (float) $own : (float) $band[$key];
 
         if ($location === 'home') {
-            $floor = isset($custom['home']) ? (float) $custom['home'] : (float) config('rates.home_minimum_per_hour');
+            $floor = isset($custom['home']) ? (float) $custom['home'] : (float) StandardRates::get('home_minimum_per_hour');
             $rate = max($rate, $floor);
         }
 
@@ -127,7 +127,7 @@ class RateCalculator
         if ($kind === 'special') {
             $custom = self::overrides($tutorId);
 
-            return (float) ($custom['special'] ?? config('rates.special_teaching_per_session'));
+            return (float) ($custom['special'] ?? StandardRates::get('special_teaching_per_session'));
         }
 
         if ($kind === 'arts') {

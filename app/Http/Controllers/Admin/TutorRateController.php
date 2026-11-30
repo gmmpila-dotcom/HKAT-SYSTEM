@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\StandardRates;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +25,7 @@ class TutorRateController extends Controller
 
         $rates = ['bands' => []];
 
-        foreach (config('rates.bands') as $band) {
+        foreach (StandardRates::get('bands') as $band) {
             foreach (['regular', 'core'] as $key) {
                 $value = $request->input('bands.'.$band['min'].'.'.$key);
 

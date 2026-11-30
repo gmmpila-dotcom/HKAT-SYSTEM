@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Support\RateCalculator;
+use App\Support\StandardRates;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -40,7 +41,7 @@ class PaymentController extends Controller
                 'collected' => (float) $recent->sum('amount'),
                 'pending' => (float) $payments->where('status', 'pending')->sum('amount'),
             ],
-            'rates' => config('rates'),
+            'rates' => StandardRates::all(),
             'tutors' => \App\Models\User::where('role', 'tutor')->orderBy('name')->get(['id', 'name']),
             'tutorRates' => \Illuminate\Support\Facades\DB::table('tutor_rate_cards')->get()->mapWithKeys(fn ($r) => [$r->user_id => json_decode($r->rates, true)]),
         ]);
