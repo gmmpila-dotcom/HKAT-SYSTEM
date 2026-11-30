@@ -51,6 +51,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/admin/sessions', [SessionController::class, 'index'])->name('admin.sessions.index');
     Route::get('/admin/reports', [ReportController::class, 'index'])->name('admin.reports.index');
+    Route::get('/admin/backup/database', [\App\Http\Controllers\Admin\DataExportController::class, 'backup'])->name('admin.backup.database');
+    Route::get('/admin/exports/sessions', [\App\Http\Controllers\Admin\DataExportController::class, 'sessions'])->name('admin.exports.sessions');
+    Route::get('/admin/exports/payments', [\App\Http\Controllers\Admin\DataExportController::class, 'payments'])->name('admin.exports.payments');
     Route::patch('/admin/payments/{payment}/mark-paid', [SessionController::class, 'markAsPaid'])->name('admin.payments.mark-paid');
     Route::get('/admin/payroll', [\App\Http\Controllers\Admin\PayrollController::class, 'index'])->name('admin.payroll.index');
     Route::post('/admin/payroll/{tutor}/pay', [\App\Http\Controllers\Admin\PayrollController::class, 'pay'])->name('admin.payroll.pay');
