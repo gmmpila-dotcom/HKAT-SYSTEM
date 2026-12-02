@@ -1,6 +1,7 @@
 import { teacherName } from '@/utils/teacherName';
 import JoinButton from '@/Components/JoinButton';
 import SessionProgress from '@/Components/SessionProgress';
+import CancelBooking from '@/Components/CancelBooking';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
@@ -121,6 +122,7 @@ function SessionRow({ session, onDetails }) {
                     >
                         Message tutor
                     </Link>
+                    {session.status === 'pending' && paymentStatus !== 'paid' && <CancelBooking sessionId={session.id} />}
                 </div>
             </div>
 
@@ -407,6 +409,11 @@ export default function Dashboard({ sessions = [], students = [], flashStatus })
                 {flashStatus === 'session-booked' && (
                     <div className="mb-6 rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-4 text-sm font-medium text-gray-800">
                         Session booked. Waiting for admin review.
+                    </div>
+                )}
+                {flashStatus === 'booking-cancelled' && (
+                    <div className="mb-6 rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-4 text-sm font-medium text-gray-800">
+                        Booking cancelled. The tutor and the admin have been told.
                     </div>
                 )}
 

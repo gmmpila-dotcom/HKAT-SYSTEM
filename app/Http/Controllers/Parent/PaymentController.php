@@ -31,6 +31,10 @@ class PaymentController extends Controller
             ]);
         }
 
+        if ($payment->session?->status === 'cancelled') {
+            throw ValidationException::withMessages(['payment' => 'This booking was cancelled, so there is nothing to pay.']);
+        }
+
         try {
             $result = $checkout->create(
                 $payment,

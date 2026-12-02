@@ -27,7 +27,10 @@ class BillingController extends Controller
                 $query->with(['studentProfile:id,student_name,grade_level', 'tutor:id,name']);
             }])
             ->orderBy('created_at', 'desc')
-            ->get();
+            ->get()
+            // A cancelled booking that was never paid is no longer owed, so it leaves Billing.
+            ->reject(fn (Payment $payment) => $payment->status !== 'paid' && $payment->session?->status === 'cancelled')
+            ->values();
 
         $totalDue = $payments->where('status', 'pending')->sum('amount');
         $totalPaid = $payments->where('status', 'paid')->sum('amount');

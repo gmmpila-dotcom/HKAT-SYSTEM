@@ -147,6 +147,10 @@ class PaymentFlowController extends Controller
             throw ValidationException::withMessages(['payment' => 'This payment is no longer awaiting payment.']);
         }
 
+        if ($payment->session?->status === 'cancelled') {
+            throw ValidationException::withMessages(['payment' => 'This booking was cancelled, so there is nothing to pay.']);
+        }
+
         return $user;
     }
 }
