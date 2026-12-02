@@ -47,6 +47,7 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
 
-        return redirect(route('dashboard', absolute: false));
+        return redirect(\App\Support\Home::for($user))
+            ->with('welcome', \App\Support\Home::welcome($user, true));
     }
 }

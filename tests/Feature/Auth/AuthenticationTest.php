@@ -63,3 +63,20 @@ test('users can logout', function () {
     $this->assertGuest();
     $response->assertRedirect('/');
 });
+
+test('logging in shows a one-time welcome notice', function () {
+    $user = \App\Models\User::factory()->create(['role' => 'parent', 'name' => 'Precious Cruz']);
+
+    $this->post('/login', ['email' => $user->email, 'password' => 'password'])
+        ->assertSessionHas('welcome', 'You’re logged in. Welcome back, Precious!');
+});
+
+test('the old dashboard address sends each user to their own dashboard', function (string $role, string $route) {
+    $user = \App\Models\User::factory()->create(['role' => $role]);
+
+    $this->actingAs($user)->get('/dashboard')->assertRedirect(route($route, absolute: false));
+})->with([
+    'parent' => ['parent', 'parent.dashboard'],
+    'tutor' => ['tutor', 'tutor.dashboard'],
+    'admin' => ['admin', 'admin.dashboard'],
+]);
