@@ -25,7 +25,7 @@ function cancelSetup(string $sessionStatus = 'pending', string $paymentStatus = 
         'start_time' => '09:00',
         'end_time' => '10:00',
         'rate_applied' => 300,
-        'status' => $sessionStatus,
+        'status' => 'pending',
     ]);
 
     $payment = Payment::create([
@@ -34,6 +34,11 @@ function cancelSetup(string $sessionStatus = 'pending', string $paymentStatus = 
         'status' => $paymentStatus,
         'paid_at' => $paymentStatus === 'paid' ? now() : null,
     ]);
+
+    // A session can only be confirmed once its payment exists and is paid.
+    if ($sessionStatus !== 'pending') {
+        $session->update(['status' => $sessionStatus]);
+    }
 
     return [$parent, $tutor, $student, $session, $payment];
 }
