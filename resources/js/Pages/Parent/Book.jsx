@@ -28,6 +28,13 @@ function addHours(start, hours) {
     return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
 }
 
+// "Book again" fills the form from an earlier booking; pick the matching kind.
+function kindOf(subject) {
+    if (ART_SUBJECTS.includes(subject)) return 'art';
+    if (subject === 'Special Teaching') return 'special';
+    return 'academic';
+}
+
 function todayIso() {
     const now = new Date();
     return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
@@ -144,21 +151,21 @@ function TutorCard({ tutor, selected, unavailable, onSelect }) {
         </div>
     );
 }
-export default function Book({ tutors = [], students = [], onlinePaymentsEnabled = false, standardRates = null }) {
-    const [kind, setKind] = useState('academic');
-    const [length, setLength] = useState('1');
+export default function Book({ tutors = [], students = [], onlinePaymentsEnabled = false, standardRates = null, prefill = null }) {
+    const [kind, setKind] = useState(prefill ? kindOf(prefill.subject) : 'academic');
+    const [length, setLength] = useState(prefill ? String(prefill.hours) : '1');
     useEffect(() => { if (kind === 'art') setLength('2'); }, [kind]);
     const [fee, setFee] = useState(null);
     const [busy, setBusy] = useState([]);
 
     const { data, setData, post, errors, processing } = useForm({
-        student_profile_id: students.length === 1 ? String(students[0].id) : '',
-        tutor_id: '',
-        subject: '',
-        session_type: '1on1',
-        location_type: 'onsite',
+        student_profile_id: prefill ? String(prefill.student_profile_id) : (students.length === 1 ? String(students[0].id) : ''),
+        tutor_id: prefill ? String(prefill.tutor_id) : '',
+        subject: prefill ? prefill.subject : '',
+        session_type: prefill ? prefill.session_type : '1on1',
+        location_type: prefill ? prefill.location_type : 'onsite',
         session_date: '',
-        start_time: '',
+        start_time: prefill ? prefill.start_time : '',
         end_time: '',
     });
 
@@ -291,6 +298,17 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
             <Head title="Book a Session" />
 
             <form onSubmit={submit} className="space-y-6 px-6 pb-12 pt-6 sm:px-8">
+                {prefill && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border-[1.5px] border-black bg-[#FDE08A] p-4">
+                        <div>
+                            <p className="text-lg font-semibold">Filled in from your last booking</p>
+                            <p>
+                                {prefill.subject}{prefill.tutor_name ? ' with ' + teacherName(prefill.tutor_name) : ''}. Pick a new date to continue. You can still change anything.
+                            </p>
+                        </div>
+                        <Link href={route('parent.booking.create')} className="underline">Clear and start over</Link>
+                    </div>
+                )}
                 {students.length === 0 && (
                     <div className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-4 text-sm">
                         You have no children on your account yet.{' '}
@@ -360,7 +378,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                             <Label>Session length</Label>
                             {lilyOnly && <div className={FIELD}>10 hours (full program)</div>}
                         <select className={FIELD + (lilyOnly ? ' hidden' : '')} value={length} onChange={(e) => setLength(e.target.value)}>
-                                {(kind === 'art' ? [{ value: '2', label: '2 hours (fixed)' }] : LENGTHS).map((item) => (
+                                {(kind === 'art' ? [{ value: '2', label: '2 hours (fixed)' }] : LENGTHS.some((item) => item.value === length) ? LENGTHS : [...LENGTHS, { value: length, label: length + ' hours' }]).map((item) => (
                                     <option key={item.value} value={item.value}>{item.label}</option>
                                 ))}
                             </select>
@@ -412,8 +430,9 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                         <div>
                             <label className="block">
                                 <Label>Date</Label>
-                                <input type="date" min={todayIso()} className={FIELD} value={data.session_date} onChange={(e) => setData('session_date', e.target.value)} />
+                                <input type="date" min={todayIso()} className={FIELD + (prefill && !data.session_date ? ' border-[#006B6B] ring-4 ring-[#006B6B]/25' : '')} value={data.session_date} onChange={(e) => setData('session_date', e.target.value)} />
                             </label>
+                            {prefill && !data.session_date && <p className="mt-1 text-sm font-semibold text-[#004d4d]">Pick a new date for this session</p>}
                             <FieldError message={errors.session_date} />
                         </div>
                         <div>

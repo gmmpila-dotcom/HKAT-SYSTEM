@@ -1,6 +1,6 @@
 import { teacherName } from '@/utils/teacherName';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { formatDate } from '@/utils/formatDate';
 
@@ -412,7 +412,7 @@ function BreakdownList({ payments, onTip, onPay }) {
     );
 }
 
-export default function Index({ payments = [], onlinePaymentsEnabled = false, flashStatus, flashPaid = null, paymentMethod = null }) {
+export default function Index({ payments = [], onlinePaymentsEnabled = false, flashStatus, flashPaid = null, paymentMethod = null, bookedSession = null }) {
     const errors = usePage().props.errors || {};
     const [modal, setModal] = useState(null);
     const [target, setTarget] = useState(null);
@@ -472,7 +472,20 @@ export default function Index({ payments = [], onlinePaymentsEnabled = false, fl
             <Head title="Billing" />
 
             <div className="space-y-6 px-6 pb-12 pt-6 sm:px-8">
-                {flash && <p className="rounded-2xl border-[1.5px] border-black bg-[#EAF1D1] p-3">{flash}</p>}
+                {flash && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[1.5px] border-black bg-[#EAF1D1] p-3">
+                        <p>{flash}</p>
+                        {flashStatus === 'session-booked' && bookedSession && (
+                            <Link
+                                href={route('parent.booking.create', { again: bookedSession })}
+                                className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-black bg-white px-4 py-2 font-semibold hover:bg-gray-50"
+                            >
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /></svg>
+                                Book again
+                            </Link>
+                        )}
+                    </div>
+                )}
                 {errors.payment && <p className="rounded-2xl border-[1.5px] border-black bg-red-100 p-3 text-red-700">{errors.payment}</p>}
 
                 <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF] p-4">
