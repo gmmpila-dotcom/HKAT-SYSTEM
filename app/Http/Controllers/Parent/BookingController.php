@@ -348,6 +348,19 @@ class BookingController extends Controller
             ]);
         }
 
+        $childBusy = TutoringSession::where('student_profile_id', $student->id)
+            ->whereDate('session_date', $validated['session_date'])
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->whereRaw('substr(start_time, 1, 5) < ?', [$validated['end_time']])
+            ->whereRaw('substr(end_time, 1, 5) > ?', [$validated['start_time']])
+            ->exists();
+
+        if ($childBusy) {
+            throw ValidationException::withMessages([
+                'start_time' => $student->student_name.' already has a session at that time. Please pick another time.',
+            ]);
+        }
+
         $rateApplied = $this->priceFor(
             $student,
             $validated['subject'],

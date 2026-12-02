@@ -40,7 +40,7 @@ class PaymentController extends Controller
             ],
             'totals' => [
                 'collected' => (float) $recent->sum('amount'),
-                'pending' => (float) $payments->where('status', 'pending')->sum('amount'),
+                'pending' => (float) $payments->where('status', 'pending')->filter(fn (Payment $p) => $p->session?->status !== 'cancelled')->sum('amount'),
             ],
             'rates' => StandardRates::all(),
             'tutors' => \App\Models\User::where('role', 'tutor')->orderBy('name')->get(['id', 'name']),

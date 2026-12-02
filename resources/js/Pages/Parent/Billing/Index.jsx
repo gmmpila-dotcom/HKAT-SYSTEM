@@ -3,6 +3,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { formatDate } from '@/utils/formatDate';
+import CancelBooking from '@/Components/CancelBooking';
 
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const PESO = '\u20B1';
@@ -398,6 +399,7 @@ function BreakdownList({ payments, onTip, onPay }) {
                                     <span>{money(payment.amount)}</span>
                                 </div>
                                 {cash && <p className="mt-2 rounded-xl bg-[#FBE7A6] p-2 text-base">Cash requested. Waiting for the admin to confirm.</p>}
+                                {payment.status === 'pending' && s.status === 'pending' && <CancelBooking sessionId={s.id} className="mt-2 inline-block" />}
                             </div>
                         );
                     })}
@@ -430,7 +432,11 @@ export default function Index({ payments = [], onlinePaymentsEnabled = false, fl
     const cashIds = pending.filter((p) => !String(p.method_label || '').startsWith('Cash')).map((p) => p.id);
     const student = payments[0] && payments[0].session ? payments[0].session.student_profile : null;
     const subtitle = student ? student.student_name + DOT + student.grade_level + DOT + 'all amounts follow the published rate card' : 'All amounts follow the published rate card';
-    const flash = flashStatus === 'session-booked' ? 'Session booked. Pay below to confirm it.' : flashStatus;
+    const flash = flashStatus === 'session-booked'
+        ? 'Session booked. Pay below to confirm it.'
+        : flashStatus === 'booking-cancelled'
+            ? 'Booking cancelled. It has been removed from your bill.'
+            : flashStatus;
     const done = doneId ? payments.find((p) => p.id === doneId) : null;
 
     const startPay = (payment) => {
