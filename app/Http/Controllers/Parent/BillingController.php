@@ -46,6 +46,7 @@ class BillingController extends Controller
             'onlinePaymentsEnabled' => ! empty(config('services.paymongo.secret_key')),
             'flashStatus' => session('status'),
             'flashPaid' => session('paidPayment'),
+            'bookedSession' => session('bookedSession'),
             'paymentMethod' => $user->pay_type ? ['type' => $user->pay_type, 'last4' => $user->pay_last4, 'name' => $user->pay_name] : null,
         ]);
     }

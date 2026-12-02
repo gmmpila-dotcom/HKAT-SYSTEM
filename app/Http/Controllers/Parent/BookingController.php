@@ -69,7 +69,47 @@ class BookingController extends Controller
                 ->get(['id', 'student_name', 'grade_level']),
             'onlinePaymentsEnabled' => ! empty(config('services.paymongo.secret_key')),
             'standardRates' => StandardRates::all(),
+            'prefill' => $this->bookAgainPrefill($request),
         ]);
+    }
+
+    /**
+     * "Book again": copy the details of one of this parent's sessions into
+     * the booking form. The date is left empty so the parent picks a new one.
+     * A session that belongs to another parent is ignored.
+     */
+    private function bookAgainPrefill(Request $request): ?array
+    {
+        $id = $request->integer('again');
+
+        if ($id <= 0) {
+            return null;
+        }
+
+        $session = TutoringSession::whereKey($id)
+            ->whereHas('studentProfile', function ($query) use ($request) {
+                $query->where('parent_id', $request->user()->id);
+            })
+            ->with('tutor:id,name')
+            ->first();
+
+        if (! $session) {
+            return null;
+        }
+
+        $start = substr((string) $session->start_time, 0, 5);
+        $end = substr((string) $session->end_time, 0, 5);
+
+        return [
+            'student_profile_id' => $session->student_profile_id,
+            'tutor_id' => $session->tutor_id,
+            'tutor_name' => $session->tutor?->name,
+            'subject' => $session->subject,
+            'session_type' => $session->session_type,
+            'location_type' => $session->location_type,
+            'start_time' => $start,
+            'hours' => RateCalculator::hours($start, $end),
+        ];
     }
 
     public function calculateRate(Request $request): JsonResponse
@@ -323,7 +363,7 @@ class BookingController extends Controller
             throw \Illuminate\Validation\ValidationException::withMessages(['tutor_id' => 'This tutor does not teach that subject.']);
         }
 
-        SafeWrite::run(function () use ($student, $validated, $rateApplied) {
+        $session = SafeWrite::run(function () use ($student, $validated, $rateApplied) {
             $session = TutoringSession::create([
                 'student_profile_id' => $student->id,
                 'tutor_id' => $validated['tutor_id'],
@@ -342,6 +382,8 @@ class BookingController extends Controller
                 'amount' => $rateApplied,
                 'status' => 'pending',
             ]);
+
+            return $session;
         }, 'Your booking couldn’t be saved, and nothing was charged. Please try again.');
 
         $tutor = User::findOrFail($validated['tutor_id']);
@@ -356,6 +398,8 @@ class BookingController extends Controller
             route('tutor.dashboard'),
         ));
 
-        return redirect()->route('parent.billing.index')->with('status', 'session-booked');
+        return redirect()->route('parent.billing.index')
+            ->with('status', 'session-booked')
+            ->with('bookedSession', $session->id);
     }
 }
