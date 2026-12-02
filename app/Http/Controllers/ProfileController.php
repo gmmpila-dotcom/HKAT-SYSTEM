@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
-use App\Models\StudentProfile;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,14 +21,9 @@ class ProfileController extends Controller
     {
         $user = $request->user();
 
-        $childName = $user->role === 'parent'
-            ? StudentProfile::where('parent_id', $user->id)->orderBy('id')->value('student_name')
-            : null;
-
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
-            'childName' => $childName,
         ]);
     }
 
@@ -52,15 +46,6 @@ class ProfileController extends Controller
         }
 
         $user->save();
-
-        if ($user->role === 'parent' && ! empty($validated['child_name'])) {
-            $student = StudentProfile::where('parent_id', $user->id)->orderBy('id')->first();
-
-            if ($student) {
-                $student->student_name = $validated['child_name'];
-                $student->save();
-            }
-        }
 
         return Redirect::route('profile.edit');
     }

@@ -27,7 +27,6 @@ class ProfileUpdateRequest extends FormRequest
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
             'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]{7,30}$/'],
-            'child_name' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

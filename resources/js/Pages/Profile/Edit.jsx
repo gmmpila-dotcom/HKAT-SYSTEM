@@ -105,14 +105,12 @@ function Strength({ password }) {
         </div>
     );
 }
-function ProfileCard({ mustVerifyEmail, status, childName }) {
+function ProfileCard({ mustVerifyEmail, status }) {
     const user = usePage().props.auth.user;
-    const isParent = user.role === 'parent';
     const { data, setData, patch, errors, processing, recentlySuccessful } = useForm({
         name: user.name || '',
         email: user.email || '',
         phone: user.phone || '',
-        child_name: childName || '',
     });
 
     const submit = (event) => {
@@ -148,20 +146,6 @@ function ProfileCard({ mustVerifyEmail, status, childName }) {
                     <input id="phone" type="tel" autoComplete="tel" placeholder="+63 917 000 0000" className={INPUT} value={data.phone} onChange={(e) => setData('phone', e.target.value)} />
                     <FieldError message={errors.phone} />
                 </div>
-                {isParent && (
-                    <div>
-                        <label htmlFor="child_name" className="block text-lg text-gray-800">Child&rsquo;s name</label>
-                        {childName ? (
-                            <input id="child_name" type="text" className={INPUT} value={data.child_name} onChange={(e) => setData('child_name', e.target.value)} />
-                        ) : (
-                            <p className="mt-2 text-gray-600">
-                                No child on your account yet.{' '}
-                                <Link href={route('parent.profile.edit')} className="font-semibold underline">Add a student profile</Link>
-                            </p>
-                        )}
-                        <FieldError message={errors.child_name} />
-                    </div>
-                )}
                 {mustVerifyEmail && user.email_verified_at === null && (
                     <div className="md:col-span-2">
                         <p className="text-gray-800">
@@ -241,7 +225,7 @@ function PasswordCard() {
     );
 }
 
-export default function Edit({ mustVerifyEmail, status, childName }) {
+export default function Edit({ mustVerifyEmail, status }) {
     return (
         <AuthenticatedLayout
             header={<h1 className="text-3xl font-bold text-gray-900" style={FONT_HEAD}>Settings</h1>}
@@ -249,7 +233,7 @@ export default function Edit({ mustVerifyEmail, status, childName }) {
             <Head title="Settings" />
 
             <div className="mx-auto max-w-5xl space-y-6 px-6 pb-12 pt-6 sm:px-8">
-                <ProfileCard mustVerifyEmail={mustVerifyEmail} status={status} childName={childName} />
+                <ProfileCard mustVerifyEmail={mustVerifyEmail} status={status} />
                 <PasswordCard />
                 <Card title="Delete account">
                     <div className="px-8 py-6">

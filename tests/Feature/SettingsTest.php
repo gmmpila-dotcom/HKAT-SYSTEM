@@ -30,7 +30,7 @@ test('settings rejects a mobile number with letters', function () {
         ->assertSessionHasErrors('phone');
 });
 
-test('a parent can rename their child from settings', function () {
+test('settings no longer changes the child; that is done on My Child', function () {
     $parent = User::factory()->create(['role' => 'parent']);
     $student = StudentProfile::create([
         'parent_id' => $parent->id,
@@ -46,21 +46,10 @@ test('a parent can rename their child from settings', function () {
         ])
         ->assertSessionHasNoErrors();
 
-    expect($student->refresh()->student_name)->toBe('New Name');
-});
-
-test('the settings page gives a parent their child name', function () {
-    $parent = User::factory()->create(['role' => 'parent']);
-    StudentProfile::create([
-        'parent_id' => $parent->id,
-        'student_name' => 'Settings Child',
-        'grade_level' => 'Grade 3',
-    ]);
+    expect($student->refresh()->student_name)->toBe('Old Name');
 
     $this->actingAs($parent)
         ->get('/profile')
         ->assertOk()
-        ->assertInertia(fn ($page) => $page
-            ->component('Profile/Edit')
-            ->where('childName', 'Settings Child'));
+        ->assertInertia(fn ($page) => $page->component('Profile/Edit')->missing('childName'));
 });
