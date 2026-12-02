@@ -42,6 +42,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/admin/tutor-rates/{user}', [\App\Http\Controllers\Admin\TutorRateController::class, 'update'])->name('admin.tutor-rates.update');
     Route::delete('/admin/tutor-rates/{user}', [\App\Http\Controllers\Admin\TutorRateController::class, 'destroy'])->name('admin.tutor-rates.destroy');
     Route::patch('/admin/payments/{payment}/mark-cash', [\App\Http\Controllers\Admin\CashPaymentController::class, 'store'])->name('admin.payments.cash');
+    Route::patch('/admin/payments/{payment}/refund', [\App\Http\Controllers\Admin\RefundController::class, 'store'])->name('admin.payments.refund');
     Route::delete('/admin/tutors/{tutorProfile}', [\App\Http\Controllers\Admin\TutorDirectoryController::class, 'destroy'])->name('admin.tutors.destroy');
 
     Route::get('/admin/tutors', [\App\Http\Controllers\Admin\TutorDirectoryController::class, 'index'])->name('admin.tutors.index');

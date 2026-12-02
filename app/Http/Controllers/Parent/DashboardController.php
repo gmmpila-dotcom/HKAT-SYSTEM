@@ -26,7 +26,7 @@ class DashboardController extends Controller
                 'studentProfile:id,parent_id,student_name',
                 'tutor:id,name',
                 'tutor.tutorProfile:id,user_id,photo_path',
-                'payment:id,session_id,status,paid_at',
+                'payment:id,session_id,status,paid_at,refunded_at',
                 'review:id,session_id,rating,comment',
             ])
             ->orderByDesc('session_date')
