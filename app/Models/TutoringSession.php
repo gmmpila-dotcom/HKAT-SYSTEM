@@ -71,4 +71,15 @@ class TutoringSession extends Model
     {
         return $this->hasOne(Review::class, 'session_id');
     }
+
+    /** The tutor's note for this session (one at most). */
+    public function progressNote(): HasOne
+    {
+        return $this->hasOne(ProgressNote::class, 'session_id');
+    }
+
+    public function photos(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(SessionPhoto::class, 'session_id');
+    }
 }

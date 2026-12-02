@@ -445,9 +445,9 @@ export default function Dashboard({ sessions = [], students = [], flashStatus })
                         <Card title="Recent Progress">
                             <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
                                 <p className="text-sm text-gray-800">
-                                    {latestNote ? '"' + latestNote.note + '" - ' + ((latestNote.tutor?.name ? teacherName(latestNote.tutor.name) : 'Tutor')) : 'Your tutor notes about ' + studentName + ' appear in My Progress.'}
+                                    {latestNote ? '"' + latestNote.note + '" - ' + ((latestNote.tutor?.name ? teacherName(latestNote.tutor.name) : 'Tutor')) : 'Your tutor notes about ' + studentName + ' appear in Progress.'}
                                 </p>
-                                <PillLink href={route('parent.progress.index')}>Open My Progress</PillLink>
+                                <PillLink href={route('parent.progress.index')}>Open Progress</PillLink>
                             </div>
                         </Card>
 

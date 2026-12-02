@@ -13,12 +13,19 @@ class ProgressNote extends Model
     protected $fillable = [
         'student_profile_id',
         'tutor_id',
+        'session_id',
         'note',
     ];
 
     public function studentProfile(): BelongsTo
     {
         return $this->belongsTo(StudentProfile::class);
+    }
+
+    /** The session this note is about. Empty for older notes written from My Students. */
+    public function session(): BelongsTo
+    {
+        return $this->belongsTo(TutoringSession::class, 'session_id');
     }
 
     public function tutor(): BelongsTo

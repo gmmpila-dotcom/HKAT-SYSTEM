@@ -1,4 +1,5 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import WrapUpPanel from '@/Components/WrapUpPanel';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { formatDate } from '@/utils/formatDate';
 import { useEffect, useState } from 'react';
@@ -137,7 +138,7 @@ function Actions({ session, state, now }) {
     );
 }
 
-function SessionRow({ session, now, past = false }) {
+function SessionRow({ session, now, past = false, onWrapUp }) {
     const state = stateOf(session, now);
     const style = STATES[state];
     const unpaid = state !== 'cancelled' && (!session.payment || session.payment.status !== 'paid');
@@ -167,7 +168,33 @@ function SessionRow({ session, now, past = false }) {
             </div>
 
             {!past && <Actions session={session} state={state} now={now} />}
+            {past && session.status === 'completed' && <WrapUpButton session={session} onClick={() => onWrapUp(session.id)} />}
         </li>
+    );
+}
+
+// Past completed sessions: show whether the tutor added a note and photos, and open the wrap-up panel.
+function WrapUpButton({ session, onClick }) {
+    const photos = (session.photos || []).length;
+    const done = Boolean(session.progress_note) || photos > 0;
+
+    return (
+        <div className="flex flex-wrap items-center gap-2">
+            {done ? (
+                <span className="rounded-full border border-[#5d7a49] bg-[#EAF1D1] px-2.5 py-0.5 text-xs font-medium text-[#2f4a22]">
+                    {session.progress_note ? 'Note' : 'No note'}{' \u00B7 '}{photos} {photos === 1 ? 'photo' : 'photos'}
+                </span>
+            ) : (
+                <span className="rounded-full border border-[#B98A00] bg-[#FBE7A6] px-2.5 py-0.5 text-xs font-medium text-[#6B4E00]">No note yet</span>
+            )}
+            <button
+                type="button"
+                onClick={onClick}
+                className={'rounded-full border px-4 py-1.5 text-sm font-semibold ' + (done ? 'border-black bg-white hover:bg-gray-50' : 'border-[#006B6B] bg-[#006B6B] text-white hover:bg-[#005555]')}
+            >
+                {done ? 'Edit note & photos' : 'Add note & photos'}
+            </button>
+        </div>
     );
 }
 
@@ -183,7 +210,11 @@ function Section({ title, subtitle, tint, children }) {
     );
 }
 
-export default function Dashboard({ upcoming = [], past = [] }) {
+export default function Dashboard({ upcoming = [], past = [], wrapUp = null }) {
+    // Opens by itself right after End session, and from Past sessions.
+    const [wrapId, setWrapId] = useState(wrapUp);
+    useEffect(() => { if (wrapUp) setWrapId(wrapUp); }, [wrapUp]);
+    const wrapSession = past.find((s) => s.id === wrapId) || null;
     const { auth } = usePage().props;
     const firstName = (auth?.user?.name || '').split(' ')[0];
     const [now, setNow] = useState(() => Date.now());
@@ -228,7 +259,7 @@ export default function Dashboard({ upcoming = [], past = [] }) {
                         <p className="px-6 py-5 text-gray-800">Finished sessions will show up here.</p>
                     ) : (
                         <>
-                            <ul>{shownPast.map((s) => <SessionRow key={s.id} session={s} now={now} past />)}</ul>
+                            <ul>{shownPast.map((s) => <SessionRow key={s.id} session={s} now={now} past onWrapUp={setWrapId} />)}</ul>
                             {past.length > PAST_PREVIEW && (
                                 <div className="border-t border-black/20 px-6 py-3">
                                     <button type="button" onClick={() => setShowAllPast((v) => !v)} className="text-sm font-medium text-[#006B6B] hover:underline">
@@ -247,6 +278,7 @@ export default function Dashboard({ upcoming = [], past = [] }) {
                     <span className="font-medium text-red-800">red</span> cancelled.
                 </p>
             </div>
+            <WrapUpPanel session={wrapSession} onClose={() => setWrapId(null)} />
         </AuthenticatedLayout>
     );
 }
