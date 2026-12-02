@@ -25,6 +25,17 @@ class SessionWrapUpController extends Controller
     {
         $this->ownCompleted($request, $session);
 
+        // A photo PHP couldn't receive (too big for php.ini, no temp folder, ...):
+        // say exactly why, instead of "failed to upload", and log it.
+        foreach ($request->file('photos', []) as $index => $file) {
+            if (! $file->isValid()) {
+                \Illuminate\Support\Facades\Log::warning('Session photo upload failed', ['session' => $session->id, 'error' => $file->getError(), 'message' => $file->getErrorMessage()]);
+                throw ValidationException::withMessages([
+                    'photos.'.$index => 'This photo couldn’t be uploaded: '.$file->getErrorMessage(),
+                ]);
+            }
+        }
+
         $validated = $request->validate([
             'note' => ['nullable', 'string', 'max:2000'],
             'photos' => ['nullable', 'array', 'max:'.self::MAX_PHOTOS],
