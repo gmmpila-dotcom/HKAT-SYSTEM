@@ -35,14 +35,8 @@ class AuthenticatedSessionController extends Controller
 
         $user = $request->user();
 
-        $redirectUrl = match ($user->role) {
-            'admin' => route('admin.dashboard', absolute: false),
-            'tutor' => route('tutor.dashboard', absolute: false),
-            'parent' => route('parent.dashboard', absolute: false),
-            default => route('dashboard', absolute: false),
-        };
-
-        return redirect()->intended($redirectUrl);
+        return redirect()->intended(\App\Support\Home::for($user))
+            ->with('welcome', \App\Support\Home::welcome($user));
     }
 
     /**

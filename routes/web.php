@@ -24,8 +24,12 @@ Route::get('/', function () {
     return Inertia::render('Landing');
 });
 
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
+// Old shared dashboard: send each user to their own dashboard, keeping any
+// one-time message (like the welcome notice) for the next page.
+Route::get('/dashboard', function (\Illuminate\Http\Request $request) {
+    $request->session()->reflash();
+
+    return redirect(\App\Support\Home::for($request->user()));
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware(['auth', 'verified'])->group(function () {

@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import NotificationBell from '@/Components/NotificationBell';
 import DatabaseErrorBanner from '@/Components/DatabaseErrorBanner';
+import WelcomeToast from '@/Components/WelcomeToast';
 
 const NAV = {
     parent: [
@@ -178,6 +179,7 @@ export default function AuthenticatedLayout({ header, children }) {
                     </div>
                 </header>
 
+                <WelcomeToast />
                 <DatabaseErrorBanner />
                 <main>{children}</main>
 

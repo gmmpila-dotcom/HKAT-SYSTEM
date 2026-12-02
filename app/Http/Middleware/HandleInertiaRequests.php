@@ -33,6 +33,8 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
+            // One-time notice after signing up or logging in; the layout shows it as a toast.
+            'welcome' => fn () => $request->session()->get('welcome'),
             'auth' => [
                 'user' => $user,
                 'notifications' => $user ? [
