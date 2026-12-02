@@ -2,6 +2,7 @@ import { teacherName } from '@/utils/teacherName';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { DatePickerField, TimePickerField } from '@/Components/BookingPickers';
 
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const PESO = '\u20B1';
@@ -446,33 +447,26 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                 <Section number="3" title="Preferred date and time">
                     <div className="grid gap-6 md:grid-cols-2">
                         <div>
-                            <label className="block">
-                                <Label>Date</Label>
-                                <input type="date" min={todayIso()} className={FIELD + (prefill && !data.session_date ? ' border-[#006B6B] ring-4 ring-[#006B6B]/25' : '')} value={data.session_date} onChange={(e) => setData('session_date', e.target.value)} />
-                            </label>
+                            <label htmlFor="session-date" className="block text-lg">Date</label>
+                            <DatePickerField
+                                id="session-date"
+                                value={data.session_date}
+                                min={todayIso()}
+                                highlight={Boolean(prefill)}
+                                onChange={(iso) => setData('session_date', iso)}
+                            />
                             {prefill && !data.session_date && <p className="mt-1 text-sm font-semibold text-[#004d4d]">Pick a new date for this session</p>}
                             <FieldError message={errors.session_date} />
                         </div>
                         <div>
-                            <fieldset>
-                                <legend className="block text-lg">Start time</legend>
-                                <div className="mt-1 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                                    {startChoices.map((time) => {
-                                        const picked = data.start_time === time;
-                                        return (
-                                            <button
-                                                key={time}
-                                                type="button"
-                                                aria-pressed={picked ? 'true' : 'false'}
-                                                onClick={() => setData('start_time', time)}
-                                                className={'rounded-2xl border-[1.5px] border-black px-2 py-2 text-base transition ' + (picked ? 'bg-black text-white' : 'bg-white hover:bg-[#EAF1D1]')}
-                                            >
-                                                {fmtTime(time)}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </fieldset>
+                            <label htmlFor="session-time" className="block text-lg">Time slot</label>
+                            <TimePickerField
+                                id="session-time"
+                                value={data.start_time}
+                                choices={startChoices}
+                                hours={sessionHours}
+                                onChange={(time) => setData('start_time', time)}
+                            />
                             {endTime && <p className="mt-1 text-sm text-gray-800">Ends at {fmtTime(endTime)}</p>}
                             <FieldError message={errors.start_time || errors.end_time} />
                         </div>
