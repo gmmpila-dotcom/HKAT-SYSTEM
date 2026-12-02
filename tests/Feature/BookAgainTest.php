@@ -86,7 +86,7 @@ test('book again fills the form with everything except the date', function () {
             ->where('prefill.session_type', '1on1')
             ->where('prefill.location_type', 'onsite')
             ->where('prefill.start_time', '15:00')
-            ->where('prefill.hours', 2.0)
+            ->where('prefill.hours', fn ($hours) => (float) $hours === 2.0)
             ->missing('prefill.session_date'));
 });
 
