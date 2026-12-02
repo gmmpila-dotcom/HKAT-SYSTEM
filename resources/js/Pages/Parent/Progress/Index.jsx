@@ -1,197 +1,215 @@
 import { teacherName } from '@/utils/teacherName';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
 
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
-const DOT = ' \u00B7 ';
+const DOT = ' · ';
 
-function shortDate(value) {
+function shortDate(iso) {
+    if (!iso) return '-';
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function longDate(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+function fmtTime(value) {
     if (!value) return '';
-    return new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const [h, m] = value.split(':').map(Number);
+    return (h % 12 === 0 ? 12 : h % 12) + ':' + String(m).padStart(2, '0') + ' ' + (h >= 12 ? 'PM' : 'AM');
 }
 
-function monthYear(value) {
-    if (!value) return '';
-    const [y, m] = String(value).slice(0, 10).split('-').map(Number);
-    return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+function hoursText(hours) {
+    return (Number.isInteger(hours) ? hours : hours.toFixed(1)) + (hours === 1 ? ' hr' : ' hrs');
 }
 
-function buildCourses(sessions, notes) {
-    const map = new Map();
-
-    sessions
-        .filter((s) => s.status !== 'cancelled')
-        .forEach((s) => {
-            const key = s.subject + '|' + s.tutor_id;
-            if (!map.has(key)) {
-                map.set(key, { key, subject: s.subject, tutor: s.tutor, tutorId: s.tutor_id, total: 0, completed: 0, running: false });
-            }
-            const course = map.get(key);
-            course.total += 1;
-            if (s.status === 'completed') course.completed += 1;
-        if (s.started_at && !s.ended_at && s.status !== 'completed') course.running = true;
-        });
-
-    return Array.from(map.values()).map((course) => ({
-        ...course,
-        percent: Math.round((course.completed / course.total) * 100),
-        notes: notes.filter((n) => n.tutor && n.tutor.id === course.tutorId).slice(0, 3),
-    }));
-}
-
-function Segments({ total, completed }) {
-    if (total > 20) {
-        return (
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/70">
-                <div className="h-2.5 rounded-full bg-[#EAF1D1]" style={{ width: Math.round((completed / total) * 100) + '%' }} />
-            </div>
-        );
-    }
-
+function Stat({ label, value }) {
     return (
-        <div className="flex gap-1.5">
-            {Array.from({ length: total }).map((_, i) => (
-                <span key={i} className={'h-2.5 flex-1 rounded-full border border-black/10 ' + (i < completed ? 'bg-[#EAF1D1]' : 'bg-white/70')} />
-            ))}
+        <div className="rounded-2xl border border-[#8FB27A] bg-[#EAF1D1] px-5 py-3">
+            <div className="text-sm text-[#3d4a33]">{label}</div>
+            <div className="text-3xl font-semibold text-[#006B6B]" style={FONT_HEAD}>{value}</div>
         </div>
     );
 }
 
-function CheckIcon() {
+function PhotoIcon() {
     return (
-        <svg className="h-8 w-8 shrink-0 text-[#006B6B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10" fill="#B3DFDF" />
-            <path d="M7.5 12.5l3 3 6-6.5" />
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.8" /><path d="M21 16l-5-5-8 8" />
         </svg>
     );
 }
 
-function CourseCard({ course }) {
-    const state = course.completed >= course.total ? 'Completed' : (course.running || course.completed > 0) ? 'In progress' : 'Not started';
-    const tutorName = course.tutor ? teacherName(course.tutor.name) : 'your tutor';
-
+function SubjectCard({ course, studentId }) {
     return (
         <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF]">
-            <div className="flex items-start justify-between gap-3 border-b border-black/30 px-6 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/25 px-6 py-4">
                 <div>
                     <h3 className="text-2xl" style={FONT_HEAD}>{course.subject}</h3>
-                    <p className="text-gray-700">with {tutorName}</p>
+                    <p className="text-gray-800">with {course.tutor ? teacherName(course.tutor) : 'your tutor'}</p>
                 </div>
-                <span className="rounded-2xl bg-[#EAF1D1] px-5 py-2 text-lg">{state}</span>
+                <span className="rounded-full border border-black bg-[#EAF1D1] px-4 py-1">
+                    {course.sessions} {course.sessions === 1 ? 'session' : 'sessions'}{DOT}{hoursText(course.hours)}{DOT}last {shortDate(course.last)}
+                </span>
             </div>
-
-            <div className="px-6 py-4">
-                <div className="flex items-center justify-between text-lg">
-                    <span>{course.completed} of {course.total} {course.total === 1 ? 'session' : 'sessions'} completed</span>
-                    <span className="text-gray-700">{course.percent}%</span>
-                </div>
-                <div className="mt-2">
-                    <Segments total={course.total} completed={course.completed} />
-                </div>
-            </div>
-
-            <div className="space-y-3 px-6 pb-5">
-                {course.notes.length === 0 && (
-                    <p className="text-sm text-gray-800">No feedback from {tutorName} yet.</p>
+            <div className="space-y-3 px-6 py-4">
+                {course.note ? (
+                    <div className="rounded-2xl bg-white px-4 py-3">
+                        <div className="text-sm font-semibold text-[#006B6B]">Latest feedback{DOT}{longDate(course.note.date)}</div>
+                        <p className="mt-1 text-lg leading-relaxed">&ldquo;{course.note.text}&rdquo;</p>
+                    </div>
+                ) : (
+                    <p className="text-gray-800">No feedback for {course.subject} yet. It appears here after a session.</p>
                 )}
-                {course.notes.map((note) => (
-                    <div key={note.id} className="rounded-2xl bg-[#EAF1D1] p-4">
-                        <p className="text-gray-900">{note.note}</p>
-                        <p className="mt-1 text-sm text-gray-700">&mdash; {note.tutor ? teacherName(note.tutor.name) : 'Tutor'}, {shortDate(note.created_at)}</p>
-                    </div>
-                ))}
-            </div>
-        </section>
-    );
-}
-
-function Milestones({ done }) {
-    return (
-        <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF]">
-            <div className="border-b border-black/30 px-6 py-4">
-                <h3 className="text-2xl" style={FONT_HEAD}>Milestones</h3>
-            </div>
-            {done.length === 0 && (
-                <p className="px-6 py-5 text-sm text-gray-800">Milestones appear here as sessions are completed.</p>
-            )}
-            {done.map((s) => (
-                <div key={s.id} className="flex items-center gap-3 border-b border-black/30 px-6 py-4 last:border-b-0">
-                    <CheckIcon />
-                    <div>
-                        <div className="text-lg">Completed {s.subject}{s.tutor ? ' with ' + teacherName(s.tutor.name) : ''}</div>
-                        <div className="text-gray-700">{monthYear(s.session_date)}</div>
-                    </div>
-                </div>
-            ))}
-        </section>
-    );
-}
-
-function StudentProgress({ student }) {
-    const sessions = student.sessions || [];
-    const notes = student.progress_notes || [];
-    const courses = buildCourses(sessions, notes);
-    const done = sessions
-        .filter((s) => s.status === 'completed')
-        .sort((a, b) => String(b.session_date).localeCompare(String(a.session_date)))
-        .slice(0, 5);
-    const subjects = Array.from(new Set(courses.map((c) => c.subject))).join(', ');
-
-    return (
-        <div>
-            <div className="mb-4">
-                <h2 className="text-2xl font-bold text-gray-900" style={FONT_HEAD}>{student.student_name}&rsquo;s progress</h2>
-                <p className="text-lg text-gray-800">
-                    {student.grade_level}{subjects ? DOT + subjects : ''}{DOT}updated after every session.
-                </p>
-            </div>
-
-            {courses.length === 0 ? (
-                <div className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-6 text-sm">
-                    No sessions booked yet.{' '}
-                    <Link href={route('parent.booking.create')} className="font-semibold underline">Book a session</Link>
-                </div>
-            ) : (
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <div className="space-y-6 lg:col-span-2">
-                        {courses.map((course) => (
-                            <CourseCard key={course.key} course={course} />
+                {course.photoCount > 0 && (
+                    <div className="flex flex-wrap items-center gap-3">
+                        {course.photos.map((photo) => (
+                            <img key={photo.id} src={photo.url} alt={photo.caption || course.subject + ' session photo'} className="h-20 w-28 rounded-xl border border-[#8FB27A] object-cover" />
                         ))}
+                        <Link href={route('parent.progress.gallery', { student: studentId })} className="font-semibold text-[#006B6B] hover:underline">
+                            See all {course.photoCount} {course.photoCount === 1 ? 'photo' : 'photos'}
+                        </Link>
                     </div>
-                    <div>
-                        <Milestones done={done} />
-                    </div>
+                )}
+            </div>
+        </section>
+    );
+}
+
+function ChildProgress({ student }) {
+    return (
+        <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                <Stat label="Sessions done" value={student.stats.sessions} />
+                <Stat label="Hours learned" value={Number.isInteger(student.stats.hours) ? student.stats.hours : student.stats.hours.toFixed(1)} />
+                <Stat label="Subjects" value={student.stats.subjects} />
+                <Stat label="Last session" value={shortDate(student.stats.last)} />
+            </div>
+
+            <div className="flex flex-wrap items-start gap-6">
+                <div className="min-w-0 flex-[999_1_560px] space-y-5">
+                    {student.subjects.length === 0 && (
+                        <div className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-6">
+                            <h3 className="text-2xl" style={FONT_HEAD}>No sessions yet</h3>
+                            <p className="mt-1 text-gray-800">After {student.name}&rsquo;s first session, the tutor&rsquo;s feedback and photos show up here.</p>
+                        </div>
+                    )}
+                    {student.subjects.map((course) => <SubjectCard key={course.subject} course={course} studentId={student.id} />)}
+
+                    {student.notStarted.length > 0 && (
+                        <section className="rounded-3xl border border-dashed border-gray-500 bg-gray-50 px-6 py-4">
+                            <h3 className="font-semibold text-gray-700">Not started yet</h3>
+                            <ul className="mt-1 space-y-1 text-gray-700">
+                                {student.notStarted.map((item) => (
+                                    <li key={item.subject} className="flex flex-wrap justify-between gap-2">
+                                        <span>{item.subject} with {item.tutor ? teacherName(item.tutor) : 'a tutor'}</span>
+                                        <span>First session {longDate(item.first)}{DOT}{fmtTime(item.start)}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
+
+                    {student.earlierNotes.length > 0 && (
+                        <section className="rounded-3xl border border-black/30 bg-white px-6 py-4">
+                            <h3 className="font-semibold">Earlier notes from tutors</h3>
+                            <ul className="mt-2 space-y-2">
+                                {student.earlierNotes.map((note, i) => (
+                                    <li key={i} className="text-gray-800">
+                                        &ldquo;{note.text}&rdquo; <span className="text-sm text-gray-600">&mdash; {note.tutor ? teacherName(note.tutor) : 'Tutor'}, {shortDate(note.date)}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    )}
                 </div>
-            )}
+
+                <aside className="min-w-0 flex-[1_1_300px] space-y-5">
+                    <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF]">
+                        <h3 className="border-b border-black/25 px-6 py-4 text-2xl" style={FONT_HEAD}>Milestones</h3>
+                        {student.milestones.length === 0 ? (
+                            <p className="px-6 py-4 text-gray-800">Milestones appear as {student.name} completes sessions.</p>
+                        ) : (
+                            <ul>
+                                {student.milestones.map((m, i) => (
+                                    <li key={i} className="flex items-start gap-3 border-b border-black/15 px-6 py-3 last:border-b-0">
+                                        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black bg-[#FDE08A]">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" /></svg>
+                                        </span>
+                                        <div>
+                                            <div className="font-semibold">{m.title}</div>
+                                            <div className="text-sm text-gray-800">{m.detail ? m.detail + DOT : ''}{shortDate(m.date)}</div>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </section>
+
+                    <Link
+                        href={route('parent.progress.gallery', { student: student.id })}
+                        className="flex items-center justify-between rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] px-6 py-4 hover:opacity-90"
+                    >
+                        <span>
+                            <span className="flex items-center gap-2 text-2xl" style={FONT_HEAD}><PhotoIcon /> Gallery</span>
+                            <span className="text-sm text-gray-800">
+                                {student.photoCount > 0 ? student.photoCount + ' ' + (student.photoCount === 1 ? 'photo' : 'photos') + ' from ' + student.name + '’s sessions' : 'Photos from sessions will show here'}
+                            </span>
+                        </span>
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#006B6B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                    </Link>
+                </aside>
+            </div>
         </div>
     );
 }
 
-export default function Index({ students = [] }) {
+export default function Index({ students = [], selected = null }) {
+    const [activeId, setActiveId] = useState(() => (students.find((s) => s.id === selected) || students[0] || {}).id);
+    const active = students.find((s) => s.id === activeId) || students[0];
+
     return (
         <AuthenticatedLayout
             header={
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900" style={FONT_HEAD}>My Progress</h1>
-                    <p className="text-lg text-gray-800">Tutor feedback and completed sessions for your child.</p>
+                    <h1 className="text-2xl font-bold text-gray-900" style={FONT_HEAD}>Progress</h1>
+                    <p className="text-lg text-gray-800">Feedback and photos from your child&rsquo;s tutors, after every session.</p>
                 </div>
             }
         >
-            <Head title="My Progress" />
+            <Head title="Progress" />
 
-            <div className="space-y-10 px-6 pb-12 pt-6 sm:px-8">
-                {students.length === 0 && (
-                    <div className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-6 text-sm">
-                        You have no children on your account yet.{' '}
-                        <Link href={route('parent.profile.edit')} className="font-semibold underline">
-                            Add a student profile first.
-                        </Link>
+            <div className="space-y-6 px-6 pb-12 pt-6 sm:px-8">
+                {students.length === 0 ? (
+                    <div className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-6">
+                        <p className="text-lg">Add your child on <Link href={route('parent.children.index')} className="font-semibold underline">My Child</Link> to see their progress here.</p>
                     </div>
+                ) : (
+                    <>
+                        {students.length > 1 && (
+                            <div role="tablist" aria-label="Child" className="flex flex-wrap gap-2">
+                                {students.map((s) => (
+                                    <button
+                                        key={s.id}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={s.id === active.id ? 'true' : 'false'}
+                                        onClick={() => setActiveId(s.id)}
+                                        className={'rounded-full border px-5 py-2 text-lg ' + (s.id === active.id ? 'border-[#006B6B] bg-[#006B6B] text-white' : 'border-black bg-white hover:bg-gray-50')}
+                                    >
+                                        {s.name}{DOT}{s.grade}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                        <h2 className="text-2xl font-bold" style={FONT_HEAD}>{active.name}&rsquo;s progress</h2>
+                        <ChildProgress student={active} />
+                    </>
                 )}
-
-                {students.map((student) => (
-                    <StudentProgress key={student.id} student={student} />
-                ))}
             </div>
         </AuthenticatedLayout>
     );

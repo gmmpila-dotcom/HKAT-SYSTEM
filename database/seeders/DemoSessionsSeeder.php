@@ -127,21 +127,34 @@ class DemoSessionsSeeder extends Seeder
             }
         }
 
+        // Each note belongs to the session it is about (progress_notes.session_id).
         $notes = [
-            ['Mika', 'adrique.aldana@hkat.test', 'Can add and subtract fractions with the same denominator. Next: unlike denominators.'],
-            ['Leo', 'angelique.aldana@hkat.test', 'Understands the water cycle well. Needs more practice with science vocabulary.'],
+            ['Mika', 'adrique.aldana@hkat.test', 'Math', 'Can add and subtract fractions with the same denominator. Next: unlike denominators.'],
+            ['Leo', 'angelique.aldana@hkat.test', 'Science', 'Understands the water cycle well. Needs more practice with science vocabulary.'],
         ];
 
-        foreach ($notes as [$studentName, $email, $note]) {
-            if ($tutor = $tutors->get($email)) {
-                DB::table('progress_notes')->insert([
-                    'student_profile_id' => $students[$studentName]->id,
-                    'tutor_id' => $tutor->id,
-                    'note' => $note,
-                    'created_at' => now()->subDays(3),
-                    'updated_at' => now()->subDays(3),
-                ]);
+        foreach ($notes as [$studentName, $email, $subject, $note]) {
+            $tutor = $tutors->get($email);
+            if (! $tutor) {
+                continue;
             }
+
+            $sessionId = DB::table('tutoring_sessions')
+                ->where('student_profile_id', $students[$studentName]->id)
+                ->where('tutor_id', $tutor->id)
+                ->where('subject', $subject)
+                ->where('status', 'completed')
+                ->orderByDesc('session_date')
+                ->value('id');
+
+            DB::table('progress_notes')->insert([
+                'student_profile_id' => $students[$studentName]->id,
+                'tutor_id' => $tutor->id,
+                'session_id' => $sessionId,
+                'note' => $note,
+                'created_at' => now()->subDays(3),
+                'updated_at' => now()->subDays(3),
+            ]);
         }
     }
 }

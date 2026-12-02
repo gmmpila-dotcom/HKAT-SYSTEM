@@ -55,7 +55,7 @@ class SessionProgressController extends Controller
         ]);
         $this->tell($session, 'Session completed', 'Your tutoring session is complete.');
 
-        return back()->with('status', 'session-completed');
+        return back()->with('status', 'session-completed')->with('wrapUp', $session->id);
     }
 
     private function guard(Request $request, TutoringSession $session): void

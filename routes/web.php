@@ -83,6 +83,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/parent/book/match', [BookingController::class, 'match'])->name('parent.booking.match');
 
     Route::get('/parent/progress', [ProgressController::class, 'index'])->name('parent.progress.index');
+    Route::get('/parent/progress/gallery', [ProgressController::class, 'gallery'])->name('parent.progress.gallery');
+    Route::get('/session-photos/{photo}', [\App\Http\Controllers\SessionPhotoController::class, 'show'])->name('session-photos.show');
+    Route::post('/tutor/sessions/{session}/wrap-up', [\App\Http\Controllers\Tutor\SessionWrapUpController::class, 'store'])->name('tutor.sessions.wrap-up');
+    Route::delete('/tutor/session-photos/{photo}', [\App\Http\Controllers\Tutor\SessionWrapUpController::class, 'destroyPhoto'])->name('tutor.session-photos.destroy');
 
     Route::get('/parent/billing', [BillingController::class, 'index'])->name('parent.billing.index');
     Route::get('/parent/receipts/{payment}', [\App\Http\Controllers\Parent\ReceiptController::class, 'show'])->name('parent.receipts.show');

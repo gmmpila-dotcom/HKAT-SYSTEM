@@ -9,7 +9,7 @@ const NAV = {
         { label: 'Dashboard', href: 'parent.dashboard', match: 'parent.dashboard', icon: 'grid' },
         { label: 'Book a session', href: 'parent.booking.create', match: 'parent.booking.*', icon: 'calendar' },
         { label: 'Billing', href: 'parent.billing.index', match: 'parent.billing.*', icon: 'card' },
-        { label: 'My Progress', href: 'parent.progress.index', match: 'parent.progress.*', icon: 'chart' },
+        { label: 'Progress', href: 'parent.progress.index', match: 'parent.progress.*', icon: 'chart' },
         { label: 'My Child', href: 'parent.children.index', match: 'parent.children.*', icon: 'child' },
     ],
     tutor: [

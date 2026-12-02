@@ -23,7 +23,7 @@ class TutorProfileController extends Controller
         }
 
         $sessions = TutoringSession::where('tutor_id', $user->id)
-            ->with(['studentProfile', 'payment:id,session_id,status'])
+            ->with(['studentProfile', 'payment:id,session_id,status', 'progressNote:id,session_id,note', 'photos'])
             ->orderBy('session_date')
             ->orderBy('start_time')
             ->get();
@@ -43,6 +43,8 @@ class TutorProfileController extends Controller
         return Inertia::render('Tutor/Dashboard', [
             'upcoming' => $upcoming->values(),
             'past' => $past->reverse()->values(),
+            // Set right after End session, so the wrap-up panel opens for that session.
+            'wrapUp' => session('wrapUp'),
         ]);
     }
 
