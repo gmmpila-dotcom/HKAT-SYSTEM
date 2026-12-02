@@ -158,8 +158,16 @@ const GROUPS = [
 
 export function TimePickerField({ id, value, choices, hours, onChange }) {
     const ref = useRef(null);
+    const listRef = useRef(null);
     const [open, setOpen] = useState(false);
     useDismiss(open, setOpen, ref);
+
+    // Open with the picked time in view.
+    useEffect(() => {
+        if (!open || !listRef.current) return;
+        const picked = listRef.current.querySelector('[aria-pressed="true"]');
+        if (picked) listRef.current.scrollTop = picked.offsetTop - listRef.current.clientHeight / 2 + picked.clientHeight / 2;
+    }, [open]);
 
     const endOf = (time) => {
         const total = Number(time.slice(0, 2)) * 60 + Math.round(hours * 60);
@@ -179,13 +187,13 @@ export function TimePickerField({ id, value, choices, hours, onChange }) {
             />
 
             {open && (
-                <div role="dialog" aria-label="Choose a start time" className="mt-2 max-w-sm overflow-hidden rounded-2xl border border-[#8FB27A] bg-white py-1">
+                <div ref={listRef} role="dialog" aria-label="Choose a start time" className="relative mt-2 max-h-[292px] max-w-sm overflow-y-auto rounded-2xl border border-[#8FB27A] bg-white pb-1">
                     {GROUPS.map((group) => {
                         const times = choices.filter((time) => group.test(Number(time.slice(0, 2))));
                         if (times.length === 0) return null;
                         return (
                             <div key={group.label}>
-                                <p className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-[#006B6B]">{group.label}</p>
+                                <p className="sticky top-0 z-10 bg-white px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-[#006B6B]">{group.label}</p>
                                 {times.map((time) => {
                                     const picked = time === value;
                                     return (
