@@ -27,6 +27,14 @@ const LENGTHS = [
 const START_HOURS = Array.from({ length: 14 }, (_, i) => String(i + 7).padStart(2, '0') + ':00');
 const LAST_END = 21 * 60; // a session must end by 9:00 PM
 
+// Places shown as buttons over the tutor's rate table.
+const PLACES = [
+    { key: 'onsite', label: 'On-site', note: 'At the Happy Kids Art Studio, Gentri. Per hour.' },
+    { key: 'home', label: 'Home based', note: 'Tutor travels to you: at least {home}/hr, plus fare.' },
+    { key: 'online', label: 'Online class', note: 'Group class online: \u20B150 less than 1-on-1. Per hour.' },
+    { key: 'online_1on1', label: 'Online 1-on-1', note: 'Same as the on-site rate. Per hour.' },
+];
+
 function addHours(start, hours) {
     if (!start) return '';
     const [h, m] = start.split(':').map(Number);
@@ -176,6 +184,10 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
         start_time: prefill ? prefill.start_time : '',
         end_time: '',
     });
+
+    // The rate table opens on the place the parent picked, and follows it when it changes.
+    const [rateTab, setRateTab] = useState(data.location_type || 'onsite');
+    useEffect(() => { setRateTab(data.location_type || 'onsite'); }, [data.location_type]);
 
     const sessionHours = kind === 'art' ? 2 : Number(length) || 1;
     const startChoices = START_HOURS.filter((time) => Number(time.slice(0, 2)) * 60 + sessionHours * 60 <= LAST_END);
@@ -535,49 +547,69 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                     return (
                         <div className="mt-4 rounded-2xl border border-black bg-[#EAF1D1] p-4 text-sm">
                             <div className="mb-2 text-lg font-semibold">Rates for {teacherName(selectedTutor.name)}</div>
-                            {academic && (
-                                <div className="border-t border-black/30 pt-2">
-                                    <div className="grid grid-cols-3 gap-2 pb-1 font-semibold">
-                                        <span>Grade level</span>
-                                        <span className="text-right">Regular subjects</span>
-                                        <span className="text-right">Math / Science / English</span>
-                                    </div>
-                                    {std.bands.map((band) => (
-                                        <div key={band.min} className="grid grid-cols-3 gap-2 border-t border-black/20 py-1">
-                                            <span>Grades {band.min}&ndash;{band.max}</span>
-                                            <span className="text-right">{peso}{row(band, 'regular')}/hr</span>
-                                            <span className="text-right">{peso}{row(band, 'core')}/hr</span>
+                            {academic && (() => {
+                                const grade = student ? (Number((String(student.grade_level).match(/\d+/) || [])[0]) || 1) : null;
+                                const childBand = grade === null ? null : (std.bands.find((band) => grade >= band.min && grade <= band.max) || (grade < std.bands[0].min ? std.bands[0] : std.bands[std.bands.length - 1]));
+                                const cores = std.core_subjects || ['math', 'science', 'english'];
+                                const pickedKey = data.subject ? (cores.some((core) => data.subject.toLowerCase().startsWith(core)) ? 'core' : 'regular') : null;
+                                const priceAt = (band, key, place) => {
+                                    const base = Number(row(band, key));
+                                    if (place === 'online') return Math.max(base - 50, 0);
+                                    if (place === 'home') return Math.max(base, Number(home));
+                                    return base;
+                                };
+                                const price = (band, key) => priceAt(band, key, rateTab);
+                                const yourRate = childBand && pickedKey ? priceAt(childBand, pickedKey, data.location_type) : null;
+                                return (
+                                    <div className="border-t border-black/30 pt-3">
+                                        {yourRate !== null && (
+                                            <p className="mb-3 rounded-xl border border-[#8FB27A] bg-white px-3 py-2 text-base">
+                                                Your pick: {student.student_name} &middot; {student.grade_level} &middot; {data.subject} &middot; {PLACES.find((p) => p.key === data.location_type).label}{' '}
+                                                <span className="font-bold text-[#006B6B]">{peso}{yourRate}/hr</span>
+                                            </p>
+                                        )}
+                                        <div role="tablist" aria-label="Rates by place" className="mb-3 flex flex-wrap gap-2">
+                                            {PLACES.map((place) => (
+                                                <button
+                                                    key={place.key}
+                                                    type="button"
+                                                    role="tab"
+                                                    aria-selected={rateTab === place.key ? 'true' : 'false'}
+                                                    onClick={() => setRateTab(place.key)}
+                                                    className={'rounded-full border px-3 py-1 text-sm ' + (rateTab === place.key ? 'border-[#006B6B] bg-[#006B6B] text-white' : 'border-black bg-white hover:bg-white/70')}
+                                                >
+                                                    {place.label}{place.key === data.location_type ? ' \u2713' : ''}
+                                                </button>
+                                            ))}
                                         </div>
-                                    ))}
-                                    <p className="mt-1 text-xs text-gray-700">Regular subjects: Reading, Writing, Filipino, MAPEH, AP.</p>
-                                </div>
-                            )}
-                            {academic && (
-                                <div className="border-t border-black/30 pt-2">
-                                    <div className="pb-1 font-semibold">Online classes</div>
-                                    <div className="grid grid-cols-5 gap-2 pb-1 font-semibold">
-                                        <span>Grade level</span>
-                                        <span className="text-right">Class: Regular</span>
-                                        <span className="text-right">Class: Math / Sci / Eng</span>
-                                        <span className="text-right">1-on-1: Regular</span>
-                                        <span className="text-right">1-on-1: Math / Sci / Eng</span>
-                                    </div>
-                                    {std.bands.map((band) => (
-                                        <div key={'on' + band.min} className="grid grid-cols-5 gap-2 border-t border-black/20 py-1">
-                                            <span>Grades {band.min}&ndash;{band.max}</span>
-                                            <span className="text-right">{peso}{Math.max(Number(row(band, 'regular')) - 50, 0)}/hr</span>
-                                            <span className="text-right">{peso}{Math.max(Number(row(band, 'core')) - 50, 0)}/hr</span>
-                                            <span className="text-right">{peso}{row(band, 'regular')}/hr</span>
-                                            <span className="text-right">{peso}{row(band, 'core')}/hr</span>
+                                        <div role="tabpanel">
+                                            <div className="grid grid-cols-3 gap-2 px-2 pb-1 text-xs font-semibold text-gray-700">
+                                                <span>Grade</span>
+                                                <span className="text-right">Reading, Writing, Filipino, MAPEH, AP</span>
+                                                <span className="text-right">Math, Science, English</span>
+                                            </div>
+                                            {std.bands.map((band) => {
+                                                const mine = childBand && band.min === childBand.min;
+                                                const cell = (key) => {
+                                                    const hit = mine && key === pickedKey && rateTab === data.location_type;
+                                                    return <span className={'text-right ' + (hit ? 'font-bold text-[#006B6B]' : '')}>{peso}{price(band, key)}/hr</span>;
+                                                };
+                                                return (
+                                                    <div key={band.min} className={'grid grid-cols-3 gap-2 border-t border-black/20 px-2 py-1.5 ' + (mine ? 'rounded-lg bg-white font-semibold' : '')}>
+                                                        <span>Grades {band.min}&ndash;{band.max}{mine && student ? ' \u00B7 ' + student.student_name : ''}</span>
+                                                        {cell('regular')}
+                                                        {cell('core')}
+                                                    </div>
+                                                );
+                                            })}
+                                            <p className="mt-1 px-2 text-xs text-gray-700">{PLACES.find((p) => p.key === rateTab).note.replace('{home}', peso + home)}</p>
                                         </div>
-                                    ))}
-                                    <p className="mt-1 text-xs text-gray-700">Online class is {peso}50 less than the 1-on-1 rate.</p>
-                                </div>
-                            )}
+                                    </div>
+                                );
+                            })()}
                             {teaches('special') && <div className="flex justify-between border-t border-black/30 py-1"><span>Special Teaching</span><span>{peso}{special}/session</span></div>}
                             {teaches('draw') && <div className="flex justify-between border-t border-black/30 py-1"><span>Drawing</span><span>{peso}{std.arts.drawing}/session</span></div>}
                             {teaches('paint') && <div className="flex justify-between border-t border-black/30 py-1"><span>Painting</span><span>{peso}{std.arts.painting}/session</span></div>}
-                            {academic && <div className="flex justify-between border-t border-black/30 py-1"><span>Home-based</span><span>min {peso}{home}/hr + fare</span></div>}
                         </div>
                     );
                 })()}
