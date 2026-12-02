@@ -313,8 +313,11 @@ class BookingController extends Controller
             'session_type' => ['required', 'in:1on1,class'],
             'location_type' => ['required', 'in:onsite,home,online,online_1on1'],
             'session_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
-            'start_time' => ['required', 'date_format:H:i'],
+            // Whole hours only, 7:00 AM to 8:00 PM: the same hours tutors choose for their availability.
+            'start_time' => ['required', 'date_format:H:i', 'regex:/^(0[7-9]|1[0-9]|20):00$/'],
             'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+        ], [
+            'start_time.regex' => 'Please pick a start time on the hour, from 7:00 AM to 8:00 PM.',
         ]);
 
         $this->pricingTutor = $request->integer('tutor_id') ?: null;

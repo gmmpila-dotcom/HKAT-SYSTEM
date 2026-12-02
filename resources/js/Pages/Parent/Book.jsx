@@ -2,6 +2,7 @@ import { teacherName } from '@/utils/teacherName';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
+import { DatePickerField, TimePickerField } from '@/Components/BookingPickers';
 
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const PESO = '\u20B1';
@@ -19,6 +20,19 @@ const ART_SUBJECTS = ['Drawing', 'Painting'];
 const LENGTHS = [
     { value: '1', label: '1 hour' },
     { value: '2', label: '2 hours' },
+];
+
+// Start times a parent can pick: whole hours from 7:00 AM to 8:00 PM,
+// the same hours tutors choose from for their availability.
+const START_HOURS = Array.from({ length: 14 }, (_, i) => String(i + 7).padStart(2, '0') + ':00');
+const LAST_END = 21 * 60; // a session must end by 9:00 PM
+
+// Places shown as buttons over the tutor's rate table.
+const PLACES = [
+    { key: 'onsite', label: 'On-site', note: 'At the Happy Kids Art Studio, Gentri. Per hour.' },
+    { key: 'home', label: 'Home based', note: 'Tutor travels to you: at least {home}/hr, plus fare.' },
+    { key: 'online', label: 'Online class', note: 'Group class online: \u20B150 less than 1-on-1. Per hour.' },
+    { key: 'online_1on1', label: 'Online 1-on-1', note: 'Same as the on-site rate. Per hour.' },
 ];
 
 function addHours(start, hours) {
@@ -85,10 +99,10 @@ function Row({ label, value }) {
         </div>
     );
 }
-function TutorCard({ tutor, selected, unavailable, onSelect }) {
+function TutorCard({ tutor, selected, unavailable, busyAt, onSelect }) {
     const initials = tutor.name.split(' ').map((part) => part.charAt(0)).slice(0, 2).join('').toUpperCase();
     const look = unavailable
-        ? 'cursor-not-allowed border-black/40 opacity-60'
+        ? 'cursor-not-allowed border-dashed border-gray-500 bg-gray-100'
         : selected
             ? 'cursor-pointer border-black ring-4 ring-[#EAF1D1]'
             : 'cursor-pointer border-black/60 hover:border-black';
@@ -105,15 +119,21 @@ function TutorCard({ tutor, selected, unavailable, onSelect }) {
                     onSelect();
                 }
             }}
-            className={'relative w-80 shrink-0 rounded-3xl border-[1.5px] bg-white p-4 transition ' + look}
+            className={'relative w-80 shrink-0 rounded-3xl border-[1.5px] p-4 transition ' + (unavailable ? '' : 'bg-white ') + look}
         >
+            {unavailable && (
+                <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-gray-600 bg-white px-2.5 py-0.5 text-xs font-bold text-gray-700">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                    Unavailable
+                </span>
+            )}
             <div className="flex items-start gap-3">
                 {tutor.photo ? (
-                    <img src={tutor.photo} alt={tutor.name} className="h-20 w-20 shrink-0 rounded-xl border border-black/40 object-cover" />
+                    <img src={tutor.photo} alt={tutor.name} className={'h-20 w-20 shrink-0 rounded-xl border border-black/40 object-cover' + (unavailable ? ' opacity-60 grayscale' : '')} />
                 ) : (
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-[#006B6B] text-xl font-bold text-white">{initials}</div>
+                    <div className={'flex h-20 w-20 shrink-0 items-center justify-center rounded-xl text-xl font-bold text-white ' + (unavailable ? 'bg-gray-400' : 'bg-[#006B6B]')}>{initials}</div>
                 )}
-                <div className="min-w-0">
+                <div className={'min-w-0' + (unavailable ? ' pt-6 text-gray-600' : '')}>
                     <div className="text-xl leading-snug" style={FONT_HEAD}>{teacherName(tutor.name)}</div>
                     {tutor.credential && <div className="text-sm text-gray-700">Verified tutor</div>}
                     <div className="mt-1 text-sm">
@@ -124,7 +144,7 @@ function TutorCard({ tutor, selected, unavailable, onSelect }) {
 
             <div className="mt-3 flex flex-wrap gap-2">
                 {(tutor.subjects || []).slice(0, 6).map((subject) => (
-                    <span key={subject} className="rounded-full bg-[#B3DFDF] px-3 py-0.5 text-sm">{subject}</span>
+                    <span key={subject} className={'rounded-full px-3 py-0.5 text-sm ' + (unavailable ? 'bg-gray-200 text-gray-600' : 'bg-[#B3DFDF]')}>{subject}</span>
                 ))}
             </div>
 
@@ -134,7 +154,7 @@ function TutorCard({ tutor, selected, unavailable, onSelect }) {
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(event) => event.stopPropagation()}
-                    className="flex-1 rounded-full border-[1.5px] border-black bg-[#EAF1D1] px-4 py-2 text-center text-sm hover:opacity-80"
+                    className={'flex-1 rounded-full border-[1.5px] px-4 py-2 text-center text-sm hover:opacity-80 ' + (unavailable ? 'border-gray-500 bg-white text-gray-700' : 'border-black bg-[#EAF1D1]')}
                 >
                     View Profile
                 </a>
@@ -143,11 +163,7 @@ function TutorCard({ tutor, selected, unavailable, onSelect }) {
 
             {tutor.match && !unavailable && <p className="mt-2 text-xs text-gray-700">Matches your subject</p>}
 
-            {unavailable && (
-                <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-xl font-bold tracking-wide text-black">
-                    UNAVAILABLE
-                </span>
-            )}
+            {unavailable && <p className="mt-2 text-sm text-gray-700">Not available at {busyAt || 'this time'} on this date</p>}
         </div>
     );
 }
@@ -168,6 +184,18 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
         start_time: prefill ? prefill.start_time : '',
         end_time: '',
     });
+
+    // The rate table opens on the place the parent picked, and follows it when it changes.
+    const [rateTab, setRateTab] = useState(data.location_type || 'onsite');
+    useEffect(() => { setRateTab(data.location_type || 'onsite'); }, [data.location_type]);
+
+    const sessionHours = kind === 'art' ? 2 : Number(length) || 1;
+    const startChoices = START_HOURS.filter((time) => Number(time.slice(0, 2)) * 60 + sessionHours * 60 <= LAST_END);
+    useEffect(() => {
+        if (data.start_time && START_HOURS.includes(data.start_time) && !startChoices.includes(data.start_time)) {
+            setData('start_time', '');
+        }
+    }, [sessionHours]);
 
     const kindDef = KINDS.find((item) => item.key === kind);
     const student = students.find((item) => String(item.id) === String(data.student_profile_id)) || null;
@@ -196,6 +224,9 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
     useEffect(() => {
         if (onlyOnline && data.location_type !== 'online') setData('location_type', 'online');
     }, [onlyOnline]);
+    // Available tutors first; tutors who are busy or off at the picked time go last.
+    const isUnavailable = (tutor) => busy.includes(Number(tutor.id));
+    const orderedTutors = [...eligible.filter((tutor) => !isUnavailable(tutor)), ...eligible.filter(isUnavailable)];
     const ready = Boolean(data.student_profile_id && data.subject && data.tutor_id && data.session_date && data.start_time) && !busy.includes(Number(data.tutor_id)) && !(subjectKey !== '' && offIds.includes(Number(data.tutor_id)));
 
     const feeNote = kind === 'art'
@@ -428,18 +459,26 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                 <Section number="3" title="Preferred date and time">
                     <div className="grid gap-6 md:grid-cols-2">
                         <div>
-                            <label className="block">
-                                <Label>Date</Label>
-                                <input type="date" min={todayIso()} className={FIELD + (prefill && !data.session_date ? ' border-[#006B6B] ring-4 ring-[#006B6B]/25' : '')} value={data.session_date} onChange={(e) => setData('session_date', e.target.value)} />
-                            </label>
+                            <label htmlFor="session-date" className="block text-lg">Date</label>
+                            <DatePickerField
+                                id="session-date"
+                                value={data.session_date}
+                                min={todayIso()}
+                                highlight={Boolean(prefill)}
+                                onChange={(iso) => setData('session_date', iso)}
+                            />
                             {prefill && !data.session_date && <p className="mt-1 text-sm font-semibold text-[#004d4d]">Pick a new date for this session</p>}
                             <FieldError message={errors.session_date} />
                         </div>
                         <div>
-                            <label className="block">
-                                <Label>Time slot</Label>
-                                <input type="time" className={FIELD} value={data.start_time} onChange={(e) => setData('start_time', e.target.value)} />
-                            </label>
+                            <label htmlFor="session-time" className="block text-lg">Time slot</label>
+                            <TimePickerField
+                                id="session-time"
+                                value={data.start_time}
+                                choices={startChoices}
+                                hours={sessionHours}
+                                onChange={(time) => setData('start_time', time)}
+                            />
                             {endTime && <p className="mt-1 text-sm text-gray-800">Ends at {fmtTime(endTime)}</p>}
                             <FieldError message={errors.start_time || errors.end_time} />
                         </div>
@@ -451,12 +490,13 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                         <p className="text-gray-800">No tutor teaches this subject yet.</p>
                     ) : (
                         <div className="flex gap-4 overflow-x-auto pb-2">
-                            {eligible.map((tutor) => (
+                            {orderedTutors.map((tutor) => (
                                 <TutorCard
                                     key={tutor.id}
                                     tutor={tutor}
                                     selected={String(data.tutor_id) === String(tutor.id)}
                                     unavailable={busy.includes(Number(tutor.id))}
+                                    busyAt={fmtTime(data.start_time)}
                                     onSelect={() => setData('tutor_id', String(tutor.id))}
                                 />
                             ))}
@@ -507,49 +547,69 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                     return (
                         <div className="mt-4 rounded-2xl border border-black bg-[#EAF1D1] p-4 text-sm">
                             <div className="mb-2 text-lg font-semibold">Rates for {teacherName(selectedTutor.name)}</div>
-                            {academic && (
-                                <div className="border-t border-black/30 pt-2">
-                                    <div className="grid grid-cols-3 gap-2 pb-1 font-semibold">
-                                        <span>Grade level</span>
-                                        <span className="text-right">Regular subjects</span>
-                                        <span className="text-right">Math / Science / English</span>
-                                    </div>
-                                    {std.bands.map((band) => (
-                                        <div key={band.min} className="grid grid-cols-3 gap-2 border-t border-black/20 py-1">
-                                            <span>Grades {band.min}&ndash;{band.max}</span>
-                                            <span className="text-right">{peso}{row(band, 'regular')}/hr</span>
-                                            <span className="text-right">{peso}{row(band, 'core')}/hr</span>
+                            {academic && (() => {
+                                const grade = student ? (Number((String(student.grade_level).match(/\d+/) || [])[0]) || 1) : null;
+                                const childBand = grade === null ? null : (std.bands.find((band) => grade >= band.min && grade <= band.max) || (grade < std.bands[0].min ? std.bands[0] : std.bands[std.bands.length - 1]));
+                                const cores = std.core_subjects || ['math', 'science', 'english'];
+                                const pickedKey = data.subject ? (cores.some((core) => data.subject.toLowerCase().startsWith(core)) ? 'core' : 'regular') : null;
+                                const priceAt = (band, key, place) => {
+                                    const base = Number(row(band, key));
+                                    if (place === 'online') return Math.max(base - 50, 0);
+                                    if (place === 'home') return Math.max(base, Number(home));
+                                    return base;
+                                };
+                                const price = (band, key) => priceAt(band, key, rateTab);
+                                const yourRate = childBand && pickedKey ? priceAt(childBand, pickedKey, data.location_type) : null;
+                                return (
+                                    <div className="border-t border-black/30 pt-3">
+                                        {yourRate !== null && (
+                                            <p className="mb-3 rounded-xl border border-[#8FB27A] bg-white px-3 py-2 text-base">
+                                                Your pick: {student.student_name} &middot; {student.grade_level} &middot; {data.subject} &middot; {PLACES.find((p) => p.key === data.location_type).label}{' '}
+                                                <span className="font-bold text-[#006B6B]">{peso}{yourRate}/hr</span>
+                                            </p>
+                                        )}
+                                        <div role="tablist" aria-label="Rates by place" className="mb-3 flex flex-wrap gap-2">
+                                            {PLACES.map((place) => (
+                                                <button
+                                                    key={place.key}
+                                                    type="button"
+                                                    role="tab"
+                                                    aria-selected={rateTab === place.key ? 'true' : 'false'}
+                                                    onClick={() => setRateTab(place.key)}
+                                                    className={'rounded-full border px-3 py-1 text-sm ' + (rateTab === place.key ? 'border-[#006B6B] bg-[#006B6B] text-white' : 'border-black bg-white hover:bg-white/70')}
+                                                >
+                                                    {place.label}{place.key === data.location_type ? ' \u2713' : ''}
+                                                </button>
+                                            ))}
                                         </div>
-                                    ))}
-                                    <p className="mt-1 text-xs text-gray-700">Regular subjects: Reading, Writing, Filipino, MAPEH, AP.</p>
-                                </div>
-                            )}
-                            {academic && (
-                                <div className="border-t border-black/30 pt-2">
-                                    <div className="pb-1 font-semibold">Online classes</div>
-                                    <div className="grid grid-cols-5 gap-2 pb-1 font-semibold">
-                                        <span>Grade level</span>
-                                        <span className="text-right">Class: Regular</span>
-                                        <span className="text-right">Class: Math / Sci / Eng</span>
-                                        <span className="text-right">1-on-1: Regular</span>
-                                        <span className="text-right">1-on-1: Math / Sci / Eng</span>
-                                    </div>
-                                    {std.bands.map((band) => (
-                                        <div key={'on' + band.min} className="grid grid-cols-5 gap-2 border-t border-black/20 py-1">
-                                            <span>Grades {band.min}&ndash;{band.max}</span>
-                                            <span className="text-right">{peso}{Math.max(Number(row(band, 'regular')) - 50, 0)}/hr</span>
-                                            <span className="text-right">{peso}{Math.max(Number(row(band, 'core')) - 50, 0)}/hr</span>
-                                            <span className="text-right">{peso}{row(band, 'regular')}/hr</span>
-                                            <span className="text-right">{peso}{row(band, 'core')}/hr</span>
+                                        <div role="tabpanel">
+                                            <div className="grid grid-cols-3 gap-2 px-2 pb-1 text-xs font-semibold text-gray-700">
+                                                <span>Grade</span>
+                                                <span className="text-right">Reading, Writing, Filipino, MAPEH, AP</span>
+                                                <span className="text-right">Math, Science, English</span>
+                                            </div>
+                                            {std.bands.map((band) => {
+                                                const mine = childBand && band.min === childBand.min;
+                                                const cell = (key) => {
+                                                    const hit = mine && key === pickedKey && rateTab === data.location_type;
+                                                    return <span className={'text-right ' + (hit ? 'font-bold text-[#006B6B]' : '')}>{peso}{price(band, key)}/hr</span>;
+                                                };
+                                                return (
+                                                    <div key={band.min} className={'grid grid-cols-3 gap-2 border-t border-black/20 px-2 py-1.5 ' + (mine ? 'rounded-lg bg-white font-semibold' : '')}>
+                                                        <span>Grades {band.min}&ndash;{band.max}{mine && student ? ' \u00B7 ' + student.student_name : ''}</span>
+                                                        {cell('regular')}
+                                                        {cell('core')}
+                                                    </div>
+                                                );
+                                            })}
+                                            <p className="mt-1 px-2 text-xs text-gray-700">{PLACES.find((p) => p.key === rateTab).note.replace('{home}', peso + home)}</p>
                                         </div>
-                                    ))}
-                                    <p className="mt-1 text-xs text-gray-700">Online class is {peso}50 less than the 1-on-1 rate.</p>
-                                </div>
-                            )}
+                                    </div>
+                                );
+                            })()}
                             {teaches('special') && <div className="flex justify-between border-t border-black/30 py-1"><span>Special Teaching</span><span>{peso}{special}/session</span></div>}
                             {teaches('draw') && <div className="flex justify-between border-t border-black/30 py-1"><span>Drawing</span><span>{peso}{std.arts.drawing}/session</span></div>}
                             {teaches('paint') && <div className="flex justify-between border-t border-black/30 py-1"><span>Painting</span><span>{peso}{std.arts.painting}/session</span></div>}
-                            {academic && <div className="flex justify-between border-t border-black/30 py-1"><span>Home-based</span><span>min {peso}{home}/hr + fare</span></div>}
                         </div>
                     );
                 })()}

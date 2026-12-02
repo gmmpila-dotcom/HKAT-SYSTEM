@@ -196,12 +196,13 @@ test('a tutor cannot be double booked for an overlapping time', function () {
     $student = createStudentForParent($parent);
     $tutor = createBookableTutor();
     $booking = validBookingData($student, $tutor);
+    $booking['end_time'] = '11:00';
 
     $this->actingAs($parent)->post(route('parent.booking.store'), $booking)->assertSessionHasNoErrors();
 
     $overlap = $booking;
-    $overlap['start_time'] = '09:30';
-    $overlap['end_time'] = '10:30';
+    $overlap['start_time'] = '10:00';
+    $overlap['end_time'] = '11:00';
 
     $this->actingAs($parent)->post(route('parent.booking.store'), $overlap)->assertSessionHasErrors('tutor_id');
 
