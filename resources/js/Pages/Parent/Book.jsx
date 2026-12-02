@@ -90,10 +90,10 @@ function Row({ label, value }) {
         </div>
     );
 }
-function TutorCard({ tutor, selected, unavailable, onSelect }) {
+function TutorCard({ tutor, selected, unavailable, busyAt, onSelect }) {
     const initials = tutor.name.split(' ').map((part) => part.charAt(0)).slice(0, 2).join('').toUpperCase();
     const look = unavailable
-        ? 'cursor-not-allowed border-black/40 opacity-60'
+        ? 'cursor-not-allowed border-dashed border-gray-500 bg-gray-100'
         : selected
             ? 'cursor-pointer border-black ring-4 ring-[#EAF1D1]'
             : 'cursor-pointer border-black/60 hover:border-black';
@@ -110,15 +110,21 @@ function TutorCard({ tutor, selected, unavailable, onSelect }) {
                     onSelect();
                 }
             }}
-            className={'relative w-80 shrink-0 rounded-3xl border-[1.5px] bg-white p-4 transition ' + look}
+            className={'relative w-80 shrink-0 rounded-3xl border-[1.5px] p-4 transition ' + (unavailable ? '' : 'bg-white ') + look}
         >
+            {unavailable && (
+                <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-gray-600 bg-white px-2.5 py-0.5 text-xs font-bold text-gray-700">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                    Unavailable
+                </span>
+            )}
             <div className="flex items-start gap-3">
                 {tutor.photo ? (
-                    <img src={tutor.photo} alt={tutor.name} className="h-20 w-20 shrink-0 rounded-xl border border-black/40 object-cover" />
+                    <img src={tutor.photo} alt={tutor.name} className={'h-20 w-20 shrink-0 rounded-xl border border-black/40 object-cover' + (unavailable ? ' opacity-60 grayscale' : '')} />
                 ) : (
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-[#006B6B] text-xl font-bold text-white">{initials}</div>
+                    <div className={'flex h-20 w-20 shrink-0 items-center justify-center rounded-xl text-xl font-bold text-white ' + (unavailable ? 'bg-gray-400' : 'bg-[#006B6B]')}>{initials}</div>
                 )}
-                <div className="min-w-0">
+                <div className={'min-w-0' + (unavailable ? ' pt-6 text-gray-600' : '')}>
                     <div className="text-xl leading-snug" style={FONT_HEAD}>{teacherName(tutor.name)}</div>
                     {tutor.credential && <div className="text-sm text-gray-700">Verified tutor</div>}
                     <div className="mt-1 text-sm">
@@ -129,7 +135,7 @@ function TutorCard({ tutor, selected, unavailable, onSelect }) {
 
             <div className="mt-3 flex flex-wrap gap-2">
                 {(tutor.subjects || []).slice(0, 6).map((subject) => (
-                    <span key={subject} className="rounded-full bg-[#B3DFDF] px-3 py-0.5 text-sm">{subject}</span>
+                    <span key={subject} className={'rounded-full px-3 py-0.5 text-sm ' + (unavailable ? 'bg-gray-200 text-gray-600' : 'bg-[#B3DFDF]')}>{subject}</span>
                 ))}
             </div>
 
@@ -139,7 +145,7 @@ function TutorCard({ tutor, selected, unavailable, onSelect }) {
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(event) => event.stopPropagation()}
-                    className="flex-1 rounded-full border-[1.5px] border-black bg-[#EAF1D1] px-4 py-2 text-center text-sm hover:opacity-80"
+                    className={'flex-1 rounded-full border-[1.5px] px-4 py-2 text-center text-sm hover:opacity-80 ' + (unavailable ? 'border-gray-500 bg-white text-gray-700' : 'border-black bg-[#EAF1D1]')}
                 >
                     View Profile
                 </a>
@@ -148,11 +154,7 @@ function TutorCard({ tutor, selected, unavailable, onSelect }) {
 
             {tutor.match && !unavailable && <p className="mt-2 text-xs text-gray-700">Matches your subject</p>}
 
-            {unavailable && (
-                <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-xl font-bold tracking-wide text-black">
-                    UNAVAILABLE
-                </span>
-            )}
+            {unavailable && <p className="mt-2 text-sm text-gray-700">Not available at {busyAt || 'this time'} on this date</p>}
         </div>
     );
 }
@@ -488,6 +490,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                                     tutor={tutor}
                                     selected={String(data.tutor_id) === String(tutor.id)}
                                     unavailable={busy.includes(Number(tutor.id))}
+                                    busyAt={fmtTime(data.start_time)}
                                     onSelect={() => setData('tutor_id', String(tutor.id))}
                                 />
                             ))}
