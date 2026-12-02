@@ -21,6 +21,11 @@ const LENGTHS = [
     { value: '2', label: '2 hours' },
 ];
 
+// Start times a parent can pick: whole hours from 7:00 AM to 8:00 PM,
+// the same hours tutors choose from for their availability.
+const START_HOURS = Array.from({ length: 14 }, (_, i) => String(i + 7).padStart(2, '0') + ':00');
+const LAST_END = 21 * 60; // a session must end by 9:00 PM
+
 function addHours(start, hours) {
     if (!start) return '';
     const [h, m] = start.split(':').map(Number);
@@ -169,6 +174,14 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
         end_time: '',
     });
 
+    const sessionHours = kind === 'art' ? 2 : Number(length) || 1;
+    const startChoices = START_HOURS.filter((time) => Number(time.slice(0, 2)) * 60 + sessionHours * 60 <= LAST_END);
+    useEffect(() => {
+        if (data.start_time && START_HOURS.includes(data.start_time) && !startChoices.includes(data.start_time)) {
+            setData('start_time', '');
+        }
+    }, [sessionHours]);
+
     const kindDef = KINDS.find((item) => item.key === kind);
     const student = students.find((item) => String(item.id) === String(data.student_profile_id)) || null;
     const lilyOnly = Boolean((tutors.find((x) => String(x.id) === String(data.tutor_id)) || {}).rates?.online_only);
@@ -196,6 +209,9 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
     useEffect(() => {
         if (onlyOnline && data.location_type !== 'online') setData('location_type', 'online');
     }, [onlyOnline]);
+    // Available tutors first; tutors who are busy or off at the picked time go last.
+    const isUnavailable = (tutor) => busy.includes(Number(tutor.id));
+    const orderedTutors = [...eligible.filter((tutor) => !isUnavailable(tutor)), ...eligible.filter(isUnavailable)];
     const ready = Boolean(data.student_profile_id && data.subject && data.tutor_id && data.session_date && data.start_time) && !busy.includes(Number(data.tutor_id)) && !(subjectKey !== '' && offIds.includes(Number(data.tutor_id)));
 
     const feeNote = kind === 'art'
@@ -436,10 +452,25 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                             <FieldError message={errors.session_date} />
                         </div>
                         <div>
-                            <label className="block">
-                                <Label>Time slot</Label>
-                                <input type="time" className={FIELD} value={data.start_time} onChange={(e) => setData('start_time', e.target.value)} />
-                            </label>
+                            <fieldset>
+                                <legend className="block text-lg">Start time</legend>
+                                <div className="mt-1 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                                    {startChoices.map((time) => {
+                                        const picked = data.start_time === time;
+                                        return (
+                                            <button
+                                                key={time}
+                                                type="button"
+                                                aria-pressed={picked ? 'true' : 'false'}
+                                                onClick={() => setData('start_time', time)}
+                                                className={'rounded-2xl border-[1.5px] border-black px-2 py-2 text-base transition ' + (picked ? 'bg-black text-white' : 'bg-white hover:bg-[#EAF1D1]')}
+                                            >
+                                                {fmtTime(time)}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </fieldset>
                             {endTime && <p className="mt-1 text-sm text-gray-800">Ends at {fmtTime(endTime)}</p>}
                             <FieldError message={errors.start_time || errors.end_time} />
                         </div>
@@ -451,7 +482,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                         <p className="text-gray-800">No tutor teaches this subject yet.</p>
                     ) : (
                         <div className="flex gap-4 overflow-x-auto pb-2">
-                            {eligible.map((tutor) => (
+                            {orderedTutors.map((tutor) => (
                                 <TutorCard
                                     key={tutor.id}
                                     tutor={tutor}
