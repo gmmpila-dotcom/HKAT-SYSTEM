@@ -49,7 +49,7 @@ class MyProfileController extends Controller
                 'years_experience' => $profile->years_experience,
                 'specializations' => $profile->specializations ?? [],
                 'categories' => $profile->categories ?? [],
-                'experience' => $profile->experience ?? [],
+                'credentials' => $profile->credentials()->get()->map->toCard()->values(),
                 'verified' => (bool) $profile->is_verified,
                 'availability' => $this->week($profile->availability),
                 'portfolio' => $this->readJson($profile->portfolio),

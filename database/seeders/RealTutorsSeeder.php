@@ -154,7 +154,7 @@ class RealTutorsSeeder extends Seeder
                 $user->forceFill(['is_owner' => true])->save();
             }
 
-            TutorProfile::updateOrCreate(
+            $profile = TutorProfile::updateOrCreate(
                 ['user_id' => $user->id],
                 [
                     'credential' => $t['credential'],
@@ -162,10 +162,25 @@ class RealTutorsSeeder extends Seeder
                     'photo_path' => $t['photo_path'],
                     'specializations' => $t['specializations'],
                     'categories' => $t['categories'],
-                    'experience' => $t['experience'],
                     'is_verified' => true,
                 ]
             );
+
+            // Certifications & experiences live in tutor_credentials (one row each).
+            $profile->credentials()->delete();
+            foreach ($t['experience'] as $order => $item) {
+                $parts = array_values(array_filter(array_map('trim', explode('·', $item['subtitle'] ?? ''))));
+                $period = ($parts && preg_match('/\d{4}/', end($parts))) ? array_pop($parts) : null;
+
+                $profile->credentials()->create([
+                    'type' => ($item['type'] ?? '') === 'work' ? 'experience' : $item['type'],
+                    'title' => $item['title'],
+                    'organization' => $parts ? implode(' · ', $parts) : null,
+                    'period' => $period,
+                    'details' => $item['detail'] ?? null,
+                    'sort_order' => $order,
+                ]);
+            }
         }
     }
 }

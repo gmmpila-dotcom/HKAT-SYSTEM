@@ -45,6 +45,19 @@ function Pill({ href, children, solid }) {
     );
 }
 
+// Whole hours like ["07:00","08:00","13:00"] shown as "7:00 AM – 9:00 AM, 1:00 PM (1 hr)".
+function rangesText(times) {
+    const hours = [...new Set(times.map((t) => Number(String(t).slice(0, 2))))].sort((a, b) => a - b);
+    const ranges = [];
+    hours.forEach((h) => {
+        const last = ranges[ranges.length - 1];
+        if (last && last[1] === h) last[1] = h + 1;
+        else ranges.push([h, h + 1]);
+    });
+    const label = (h) => fmtTime(String(h).padStart(2, '0') + ':00');
+    return ranges.map(([a, b]) => (b - a === 1 ? label(a) + ' (1 hr)' : label(a) + ' \u2013 ' + label(b))).join(', ') || null;
+}
+
 export default function TutorProfile({ tutor }) {
     const user = usePage().props.auth && usePage().props.auth.user;
     const isParent = Boolean(user && user.role === 'parent');
@@ -52,7 +65,6 @@ export default function TutorProfile({ tutor }) {
     const subjects = tutor.subjects || [];
     const reviews = tutor.reviews || [];
     const portfolio = tutor.portfolio || [];
-    const experience = tutor.experience || [];
     const initials = (tutor.name || '?').split(' ').map((p) => p.charAt(0)).slice(0, 2).join('').toUpperCase();
 
     return (
@@ -112,18 +124,18 @@ export default function TutorProfile({ tutor }) {
                                 ))}
                             </div>
                         </Panel>
+
                     </div>
 
                     <div className="space-y-6 lg:col-span-2">
                         <Panel title="Availability">
                             <div className="bg-[#EAF1D1]">
                                 {DAYS.map(([key, label]) => {
-                                    const list = (tutor.availability && tutor.availability[key]) || [];
+                                    const text = rangesText((tutor.availability && tutor.availability[key]) || []);
                                     return (
-                                        <div key={key} className="flex flex-wrap items-center gap-3 border-b border-black/50 px-6 py-4 last:border-b-0">
-                                            <span className="w-14 text-lg">{label}</span>
-                                            {list.length === 0 && <span className="text-gray-600">No available slots</span>}
-                                            {list.map((t) => <span key={t} className="rounded-full bg-[#B3DFDF] px-3 py-1">{fmtTime(t)}</span>)}
+                                        <div key={key} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 border-b border-black/20 px-6 py-3 last:border-b-0">
+                                            <span className="font-bold">{label}</span>
+                                            <span className={text ? '' : 'text-gray-600'}>{text || 'Not available'}</span>
                                         </div>
                                     );
                                 })}
