@@ -1,6 +1,6 @@
 import { teacherName } from '@/utils/teacherName';
 import { Link, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import NotificationBell from '@/Components/NotificationBell';
 import DatabaseErrorBanner from '@/Components/DatabaseErrorBanner';
 import WelcomeToast from '@/Components/WelcomeToast';
@@ -93,6 +93,17 @@ export default function AuthenticatedLayout({ header, children }) {
     const user = auth?.user ?? {};
     const role = user.role ?? '';
     const [menuOpen, setMenuOpen] = useState(false);
+    const [scrolled, setScrolled] = useState(false);
+
+    // The top bar stays on screen. Once the page is scrolled it gets a bottom
+    // line and hides the small welcome text, so it takes less space.
+    // Two different limits (80 / 20) stop it from flickering at one spot.
+    useEffect(() => {
+        const onScroll = () => setScrolled((was) => (was ? window.scrollY > 20 : window.scrollY > 80));
+        onScroll();
+        window.addEventListener('scroll', onScroll, { passive: true });
+        return () => window.removeEventListener('scroll', onScroll);
+    }, []);
 
     const links = NAV[role] ?? NAV.default;
     const firstName = (user.name ?? '').split(' ')[0];
@@ -144,8 +155,13 @@ export default function AuthenticatedLayout({ header, children }) {
             </aside>
 
             <div className="pb-20 md:pb-0 md:pl-[72px]">
-                <header className="flex items-start justify-between gap-3 px-4 pt-4 sm:gap-4 sm:px-8 sm:pt-6">
-                    <div className="min-w-0 flex-1">
+                <header
+                    className={
+                        'sticky top-0 z-30 flex items-center justify-between gap-3 bg-white px-4 sm:gap-4 sm:px-8 ' +
+                        (scrolled ? 'h-[72px] border-b border-black/20' : 'border-b-[1.5px] border-transparent pb-2 pt-4 sm:pt-6')
+                    }
+                >
+                    <div className={'min-w-0 flex-1 ' + (scrolled ? '[&_p]:hidden' : '')}>
                         {header ?? (
                             <h1 className="text-2xl font-bold text-gray-900" style={headingFont}>
                                 {greeting}{firstName ? `, ${firstName}` : ''}
