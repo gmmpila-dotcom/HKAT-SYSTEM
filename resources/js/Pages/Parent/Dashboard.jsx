@@ -528,7 +528,7 @@ export default function Dashboard({ sessions = [], students = [], latestNote = n
                     </div>
 
                     {/* Sidebar: stays in view while the sessions scroll on big screens. */}
-                    <aside className="space-y-6 lg:sticky lg:top-6">
+                    <aside className="space-y-6 lg:sticky lg:top-24">
                         <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF] p-4">
                             <div className="rounded-2xl border border-black/60 bg-white p-4">
                                 {live.length === 0 ? (
