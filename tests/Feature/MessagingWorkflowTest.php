@@ -139,3 +139,65 @@ test('only people in the chat can archive it', function () {
         ->patch(route('messages.archive', $conversation), ['archived' => true])
         ->assertForbidden();
 });
+
+test('a participant can send a photo, and only the two people in the chat can open it', function () {
+    \Illuminate\Support\Facades\Storage::fake('local');
+    [$parent, $tutor, $session] = createMessagingSession();
+    $conversation = Conversation::create(['parent_id' => $parent->id, 'tutor_id' => $tutor->id, 'session_id' => $session->id]);
+
+    $this->actingAs($tutor)->post(route('messages.send', $conversation), [
+        'photo' => \Illuminate\Http\UploadedFile::fake()->create('worksheet.jpg', 200, 'image/jpeg'),
+    ])->assertRedirect()->assertSessionHasNoErrors();
+
+    $message = Message::firstOrFail();
+    expect($message->body)->toBe('');
+    \Illuminate\Support\Facades\Storage::disk('local')->assertExists($message->photo_path);
+
+    $this->actingAs($parent)->get(route('messages.photo', [$conversation, $message]))->assertOk();
+    $this->actingAs(User::factory()->create(['role' => 'parent']))
+        ->get(route('messages.photo', [$conversation, $message]))->assertForbidden();
+});
+
+test('a message needs text or a photo, and only photos are accepted', function () {
+    \Illuminate\Support\Facades\Storage::fake('local');
+    [$parent, $tutor, $session] = createMessagingSession();
+    $conversation = Conversation::create(['parent_id' => $parent->id, 'tutor_id' => $tutor->id, 'session_id' => $session->id]);
+
+    $this->actingAs($parent)->post(route('messages.send', $conversation), ['body' => ''])
+        ->assertSessionHasErrors('body');
+    $this->actingAs($parent)->post(route('messages.send', $conversation), [
+        'photo' => \Illuminate\Http\UploadedFile::fake()->create('notes.pdf', 100, 'application/pdf'),
+    ])->assertSessionHasErrors('photo');
+
+    expect(Message::count())->toBe(0);
+});
+
+test('the sender can unsend their message, which removes its text and photo for both people', function () {
+    \Illuminate\Support\Facades\Storage::fake('local');
+    [$parent, $tutor, $session] = createMessagingSession();
+    $conversation = Conversation::create(['parent_id' => $parent->id, 'tutor_id' => $tutor->id, 'session_id' => $session->id]);
+
+    $this->actingAs($parent)->post(route('messages.send', $conversation), [
+        'body' => 'Oops, wrong chat',
+        'photo' => \Illuminate\Http\UploadedFile::fake()->create('wrong.jpg', 200, 'image/jpeg'),
+    ]);
+    $message = Message::firstOrFail();
+    $path = $message->photo_path;
+
+    $this->actingAs($tutor)->patch(route('messages.unsend', [$conversation, $message]))->assertForbidden();
+
+    $this->actingAs($parent)->patch(route('messages.unsend', [$conversation, $message]))->assertRedirect();
+
+    $message->refresh();
+    expect($message->unsent_at)->not->toBeNull();
+    expect($message->body)->toBe('');
+    expect($message->photo_path)->toBeNull();
+    \Illuminate\Support\Facades\Storage::disk('local')->assertMissing($path);
+    expect(Message::count())->toBe(1);
+
+    $this->actingAs($tutor)->get(route('messages.show', $conversation))
+        ->assertInertia(fn ($page) => $page
+            ->where('conversation.messages.0.unsent', true)
+            ->where('conversation.messages.0.body', '')
+            ->where('conversation.messages.0.photo', null));
+});
