@@ -10,11 +10,11 @@ class Message extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['conversation_id', 'sender_id', 'body', 'read_at'];
+    protected $fillable = ['conversation_id', 'sender_id', 'body', 'photo_path', 'read_at', 'unsent_at'];
 
     protected function casts(): array
     {
-        return ['read_at' => 'datetime'];
+        return ['read_at' => 'datetime', 'unsent_at' => 'datetime'];
     }
 
     public function conversation(): BelongsTo

@@ -24,6 +24,15 @@ function listTime(value) {
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+// What the list shows under each chat: the last message, a photo, or an unsent note.
+function previewText(c) {
+    const last = c.last;
+    if (!last) return 'No messages yet';
+    if (last.unsent) return last.mine ? 'You unsent a message' : 'A message was unsent';
+    const text = last.body || (last.photo ? 'Sent a photo' : '');
+    return (last.mine ? 'You: ' : '') + (last.photo && last.body ? 'Photo · ' : '') + text;
+}
+
 // The list of chats: search, unread counts, last message, and the Archived view.
 export default function ConversationList({ conversations = [], activeId = null, archivedView = false, archivedCount = 0 }) {
     const [query, setQuery] = useState('');
@@ -90,7 +99,7 @@ export default function ConversationList({ conversations = [], activeId = null, 
                                 <span className="block truncate text-xs text-gray-600">{c.subject || 'Tutoring session'}</span>
                                 <span className="flex items-center gap-2">
                                     <span className={'min-w-0 flex-1 truncate text-sm ' + (unread ? 'font-semibold text-gray-900' : 'text-gray-700')}>
-                                        {c.last ? (c.last.mine ? 'You: ' : '') + c.last.body : 'No messages yet'}
+                                        {previewText(c)}
                                     </span>
                                     {unread && (
                                         <span className="shrink-0 rounded-full bg-[#006B6B] px-2 py-0.5 text-xs font-bold text-white" aria-label={c.unread + ' unread'}>

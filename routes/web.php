@@ -124,6 +124,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/messages/{conversation}', [MessageController::class, 'show'])->name('messages.show');
     Route::post('/messages/{conversation}', [MessageController::class, 'send'])->name('messages.send');
     Route::patch('/messages/{conversation}/archive', [MessageController::class, 'archive'])->name('messages.archive');
+    Route::get('/messages/{conversation}/photos/{message}', [MessageController::class, 'photo'])->name('messages.photo');
+    Route::patch('/messages/{conversation}/unsend/{message}', [MessageController::class, 'unsend'])->name('messages.unsend');
 });
 
 Route::middleware('auth')->group(function () {
