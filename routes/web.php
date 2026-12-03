@@ -15,7 +15,6 @@ use App\Http\Controllers\Parent\ReviewController;
 use App\Http\Controllers\PayMongoWebhookController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StudentProfileController;
-use App\Http\Controllers\Tutor\StudentController;
 use App\Http\Controllers\TutorProfileController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -73,7 +72,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/tutor/portfolio/{index}', [\App\Http\Controllers\Tutor\MyProfileController::class, 'destroyPortfolio'])->whereNumber('index')->name('tutor.portfolio.destroy');
 
     Route::get('/tutor/students', [\App\Http\Controllers\Tutor\StudentDirectoryController::class, 'index'])->name('tutor.students.index');
-    Route::post('/tutor/students/{studentProfile}/notes', [StudentController::class, 'storeNote'])->name('tutor.students.notes.store');
 
     Route::get('/tutor/profile', [\App\Http\Controllers\Tutor\MyProfileController::class, 'show'])->name('tutor.profile.edit');
     Route::patch('/tutor/profile', [TutorProfileController::class, 'update'])->name('tutor.profile.update');

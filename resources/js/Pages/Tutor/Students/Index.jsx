@@ -1,155 +1,276 @@
-import SessionProgress from '@/Components/SessionProgress';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import WrapUpPanel from '@/Components/WrapUpPanel';
+import { Head, Link } from '@inertiajs/react';
+import { useMemo, useState } from 'react';
 
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
-const DOT = ' \u00B7 ';
-const AVATARS = ['#0E7C86', '#8A3FFC', '#2F5D3A', '#3C5BC4', '#B3472E', '#5C6BA8'];
+const DOT = ' · ';
 
 function initials(name) {
     return (name || '?').split(' ').map((part) => part.charAt(0)).slice(0, 2).join('').toUpperCase();
 }
 
-function shortDate(value) {
-    if (!value) return '';
-    return new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+function day(iso, withWeekday = true) {
+    if (!iso) return '-';
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', withWeekday ? { weekday: 'short', month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric' });
 }
 
-function StudentCard({ student }) {
-    const [editing, setEditing] = useState(false);
-    const [showAll, setShowAll] = useState(false);
-    const { data, setData, post, processing, errors, reset } = useForm({ note: '' });
-    const notes = student.progress_notes || [];
-    const latest = notes[0];
-    const earlier = notes.slice(1);
-    const subjects = (student.subjects || []).join(', ');
+function time(value) {
+    if (!value) return '';
+    const [h, m] = value.split(':').map(Number);
+    return (h % 12 === 0 ? 12 : h % 12) + ':' + String(m).padStart(2, '0') + ' ' + (h >= 12 ? 'PM' : 'AM');
+}
 
-    const open = () => {
-        setData('note', latest ? latest.note : '');
-        setEditing(true);
-    };
+function num(value) {
+    return Number.isInteger(value) ? value : value.toFixed(1);
+}
 
-    const submit = (event) => {
-        event.preventDefault();
-        post(route('tutor.students.notes.store', student.id), {
-            preserveScroll: true,
-            onSuccess: () => {
-                reset();
-                setEditing(false);
-            },
-        });
-    };
+function Avatar({ name, size = 'h-12 w-12 text-base' }) {
+    return (
+        <span className={'flex shrink-0 items-center justify-center rounded-xl bg-[#006B6B] font-bold text-white ' + size}>
+            {initials(name)}
+        </span>
+    );
+}
+
+function StudentList({ students, activeId, onPick }) {
+    const [query, setQuery] = useState('');
+    const shown = students.filter((s) => s.name.toLowerCase().includes(query.trim().toLowerCase()));
 
     return (
-        <section className="rounded-3xl border-[1.5px] border-black bg-[#B3DFDF] p-6">
-            <div className="flex items-start gap-4">
-                <span
-                    className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl text-2xl font-bold text-white"
-                    style={{ backgroundColor: AVATARS[student.id % AVATARS.length] }}
-                >
-                    {initials(student.student_name)}
+        <aside className="min-w-0 flex-[1_1_280px] space-y-3 lg:max-w-sm">
+            <label className="block">
+                <span className="sr-only">Search a student</span>
+                <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search a student"
+                    className="w-full rounded-full border border-black px-4 py-2.5 focus:border-[#006B6B] focus:ring-[#006B6B]"
+                />
+            </label>
+            <ul className="space-y-2">
+                {shown.map((s) => {
+                    const active = s.id === activeId;
+                    const sub = s.next ? 'Next ' + day(s.next.date, false) : s.stats.last ? 'Last ' + day(s.stats.last, false) : 'No sessions yet';
+                    return (
+                        <li key={s.id}>
+                            <button
+                                type="button"
+                                onClick={() => onPick(s.id)}
+                                aria-current={active ? 'true' : undefined}
+                                className={'flex w-full items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition ' + (active ? 'border-2 border-[#006B6B] bg-[#EAF1D1]' : 'border-black bg-white hover:bg-gray-50')}
+                            >
+                                <Avatar name={s.name} />
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-lg font-semibold">{s.name}</span>
+                                    <span className="block truncate text-sm text-gray-700">{s.grade}{DOT}{sub}</span>
+                                </span>
+                                {s.needsNote.length > 0 && (
+                                    <span className="shrink-0 rounded-full border border-black bg-[#FDE08A] px-2 py-0.5 text-xs font-bold" title="Sessions that need a note">
+                                        {s.needsNote.length}
+                                    </span>
+                                )}
+                            </button>
+                        </li>
+                    );
+                })}
+                {shown.length === 0 && <li className="px-2 text-gray-700">No student matches &ldquo;{query}&rdquo;.</li>}
+            </ul>
+        </aside>
+    );
+}
+
+function Stat({ label, value }) {
+    return (
+        <div className="rounded-2xl border border-[#8FB27A] bg-[#EAF1D1] px-4 py-3">
+            <div className="text-sm text-[#3d4a33]">{label}</div>
+            <div className="text-2xl font-semibold text-[#006B6B]" style={FONT_HEAD}>{value}</div>
+        </div>
+    );
+}
+
+function NoteBadge({ session }) {
+    const photos = session.photos.length;
+    if (!session.progress_note && photos === 0) {
+        return <span className="rounded-full border border-[#B98A00] bg-[#FBE7A6] px-2.5 py-0.5 text-xs font-medium text-[#6B4E00]">No note yet</span>;
+    }
+    return (
+        <span className="rounded-full border border-[#5d7a49] bg-[#EAF1D1] px-2.5 py-0.5 text-xs font-medium text-[#2f4a22]">
+            {session.progress_note ? 'Note' : 'No note'}{photos > 0 ? DOT + photos + (photos === 1 ? ' photo' : ' photos') : ''}
+        </span>
+    );
+}
+
+function SubjectCard({ card, onWrap }) {
+    return (
+        <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/20 bg-[#B3DFDF] px-6 py-3">
+                <h3 className="text-2xl" style={FONT_HEAD}>{card.subject}</h3>
+                <span className="text-sm text-gray-800">
+                    {card.sessions} {card.sessions === 1 ? 'session' : 'sessions'}{DOT}{num(card.hours)} hrs{DOT}last {day(card.last, false)}
                 </span>
-                <div className="min-w-0">
-                    <h3 className="text-2xl font-bold" style={FONT_HEAD}>{student.student_name}</h3>
-                    <p className="text-xl">{student.grade_level}{subjects ? DOT + subjects : ''}</p>
-                    <p className="text-lg text-gray-700">
-                        Parent: {student.parent_name || '-'}{DOT}{student.parent_phone || 'No phone on file'}
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                        {student.session ? (
-                            <>
-                                <span className="text-sm">{student.session.session_date}</span>
-                                <SessionProgress session={student.session} />
-                            </>
-                        ) : (
-                            <span className="text-sm text-gray-700">No confirmed session</span>
-                        )}
+            </div>
+
+            <div className="space-y-4 px-6 py-4">
+                <div>
+                    <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+                        <span className="text-sm font-semibold uppercase tracking-wide text-[#006B6B]">Your latest note</span>
+                        {card.note && <span className="text-sm text-gray-600">{day(card.note.date)} &middot; shown to the parent</span>}
                     </div>
-                </div>
-            </div>
-
-            <div className="mt-5 rounded-2xl border-[1.5px] border-black bg-[#EAF1D1] p-4">
-                <div className="flex items-center justify-between gap-3">
-                    <span className="text-lg uppercase tracking-wide text-gray-700">Latest progress note</span>
-                    {editing ? (
-                        <button type="submit" form={'note-form-' + student.id} disabled={processing} className="rounded-xl bg-[#B3DFDF] px-4 py-1 hover:opacity-80 disabled:opacity-50">
-                            {processing ? 'Saving...' : 'Save note'}
-                        </button>
+                    {card.note ? (
+                        <p className="rounded-2xl bg-[#F4F8EC] px-4 py-3 text-lg leading-relaxed">{card.note.text}</p>
                     ) : (
-                        <button type="button" onClick={open} className="rounded-xl bg-[#B3DFDF] px-4 py-1 hover:opacity-80">
-                            {latest ? 'Update' : 'Add note'}
-                        </button>
+                        <p className="text-gray-700">No note for {card.subject} yet.</p>
                     )}
                 </div>
 
-                {editing ? (
-                    <form id={'note-form-' + student.id} onSubmit={submit} className="mt-3">
-                        <textarea
-                            autoFocus
-                            value={data.note}
-                            onChange={(event) => setData('note', event.target.value)}
-                            placeholder="Write a progress note..."
-                            className="block min-h-[90px] w-full rounded-2xl border border-black bg-white p-3 text-lg focus:border-black focus:ring-0"
-                        />
-                        {errors.note && <p className="mt-1 text-sm text-red-700">{errors.note}</p>}
-                        <button type="button" onClick={() => setEditing(false)} className="mt-2 text-sm underline">Cancel</button>
-                        <p className="mt-1 text-sm text-gray-600">Saving adds a new note. Earlier notes stay in the history below.</p>
-                    </form>
-                ) : (
-                    <p className="mt-2 text-xl">
-                        {latest ? latest.note : 'No notes yet. Add one after your next session.'}
-                    </p>
+                {card.photoCount > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {card.photos.map((photo) => (
+                            <img key={photo.id} src={photo.url} alt={photo.caption || card.subject + ' photo'} className="h-16 w-24 rounded-lg border border-[#8FB27A] object-cover" />
+                        ))}
+                        {card.photoCount > card.photos.length && <span className="text-sm text-gray-700">+{card.photoCount - card.photos.length} more</span>}
+                    </div>
                 )}
 
-                {latest && !editing && (
-                    <p className="mt-1 text-sm text-gray-600">{shortDate(latest.created_at)}</p>
-                )}
+                <div>
+                    <div className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-700">Recent sessions</div>
+                    <ul className="divide-y divide-black/10 rounded-2xl border border-black/15">
+                        {card.history.map((session) => (
+                            <li key={session.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 py-2.5">
+                                <span className="truncate">{day(session.session_date)}{DOT}{time(session.start_time)}</span>
+                                <NoteBadge session={session} />
+                                <button
+                                    type="button"
+                                    onClick={() => onWrap(session)}
+                                    className="rounded-full border border-black bg-white px-3 py-1 text-sm hover:bg-gray-50"
+                                >
+                                    {session.progress_note || session.photos.length ? 'Edit' : 'Add'}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             </div>
-
-            {earlier.length > 0 && (
-                <div className="mt-3">
-                    <button type="button" onClick={() => setShowAll((v) => !v)} className="text-lg underline">
-                        {showAll ? 'Hide earlier notes' : 'Show ' + earlier.length + ' earlier ' + (earlier.length === 1 ? 'note' : 'notes')}
-                    </button>
-                    {showAll && (
-                        <div className="mt-2 space-y-2">
-                            {earlier.map((note) => (
-                                <div key={note.id} className="rounded-2xl border border-black/40 bg-white/70 p-3">
-                                    <p>{note.note}</p>
-                                    <p className="text-sm text-gray-600">{shortDate(note.created_at)}</p>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            )}
         </section>
     );
 }
 
-export default function Index({ students = [] }) {
+function StudentDetail({ student, onWrap }) {
+    return (
+        <div className="min-w-0 flex-[999_1_600px] space-y-5">
+            <section className="flex flex-wrap items-center gap-4 rounded-3xl border-[1.5px] border-black bg-[#B3DFDF] px-6 py-5">
+                <Avatar name={student.name} size="h-16 w-16 text-xl" />
+                <div className="min-w-0 flex-1">
+                    <h2 className="text-3xl" style={FONT_HEAD}>{student.name}</h2>
+                    <p>{student.grade}{DOT}Parent: {student.parent.name || '-'}{student.parent.phone ? DOT + student.parent.phone : ''}</p>
+                    <p className="text-gray-800">
+                        {student.next ? 'Next session: ' + day(student.next.date) + DOT + time(student.next.start) + DOT + student.next.subject : 'No upcoming session'}
+                    </p>
+                </div>
+                <Link
+                    href={student.conversationId ? route('messages.show', student.conversationId) : route('messages.index')}
+                    className="rounded-full border border-black bg-white px-4 py-2 hover:bg-gray-50"
+                >
+                    Message parent
+                </Link>
+            </section>
+
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                <Stat label="Sessions with you" value={student.stats.sessions} />
+                <Stat label="Hours" value={num(student.stats.hours)} />
+                <Stat label="Subjects" value={student.stats.subjects} />
+                <Stat label="Last session" value={student.stats.last ? day(student.stats.last, false) : '-'} />
+            </div>
+
+            {student.needsNote.length > 0 && (
+                <section className="rounded-3xl border-[1.5px] border-black bg-[#FFF8DC] px-6 py-4">
+                    <h3 className="text-lg font-semibold">Needs a note ({student.needsNote.length})</h3>
+                    <p className="text-sm text-gray-700">The parent sees your note and photos on their Progress page.</p>
+                    <ul className="mt-3 space-y-2">
+                        {student.needsNote.map((session) => (
+                            <li key={session.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-black/20 bg-white px-4 py-2.5">
+                                <span><span className="font-semibold">{session.subject}</span>{DOT}{day(session.session_date)}{DOT}{time(session.start_time)}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => onWrap(session)}
+                                    className="rounded-full border border-[#006B6B] bg-[#006B6B] px-4 py-1.5 text-sm font-semibold text-white hover:bg-[#005555]"
+                                >
+                                    Add note &amp; photos
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+
+            {student.subjectCards.length === 0 ? (
+                <section className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] px-6 py-5">
+                    <h3 className="text-2xl" style={FONT_HEAD}>No finished sessions yet</h3>
+                    <p className="text-gray-800">After your first session with {student.name}, your notes and photos show up here.</p>
+                </section>
+            ) : (
+                student.subjectCards.map((card) => <SubjectCard key={card.subject} card={card} onWrap={onWrap} />)
+            )}
+
+            {student.earlierNotes.length > 0 && (
+                <section className="rounded-3xl border border-black/25 px-6 py-4">
+                    <h3 className="font-semibold">Earlier notes</h3>
+                    <p className="text-sm text-gray-600">Written before notes were tied to a session. Read-only.</p>
+                    <ul className="mt-2 space-y-2">
+                        {student.earlierNotes.map((note) => (
+                            <li key={note.id} className="text-gray-800">
+                                {note.text} <span className="text-sm text-gray-600">{DOT}{day(note.date, false)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+        </div>
+    );
+}
+
+export default function Index({ students = [], needsTotal = 0 }) {
+    const [activeId, setActiveId] = useState(students[0]?.id ?? null);
+    const [wrapId, setWrapId] = useState(null);
+    const active = students.find((s) => s.id === activeId) || students[0];
+
+    // Find the wrap-up session again in fresh props after a save or photo removal.
+    const wrapSession = useMemo(() => {
+        if (!wrapId || !active) return null;
+        return active.subjectCards.flatMap((c) => c.history).concat(active.needsNote).find((s) => s.id === wrapId) || null;
+    }, [wrapId, active]);
+
     return (
         <AuthenticatedLayout
             header={
                 <div>
                     <h1 className="text-3xl font-bold text-gray-900" style={FONT_HEAD}>My students</h1>
-                    <p className="text-lg text-gray-800">{students.length} assigned {students.length === 1 ? 'learner' : 'learners'}</p>
+                    <p className="text-lg text-gray-800">
+                        {students.length} {students.length === 1 ? 'student' : 'students'}
+                        {needsTotal > 0 ? DOT + needsTotal + (needsTotal === 1 ? ' session needs' : ' sessions need') + ' a note' : ''}
+                    </p>
                 </div>
             }
         >
             <Head title="My Students" />
 
-            <div className="space-y-6 px-6 pb-12 pt-6 sm:px-8">
-                {students.length === 0 && (
+            <div className="px-6 pb-12 pt-6 sm:px-8">
+                {students.length === 0 ? (
                     <div className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-6">
                         You have no students yet. Once a parent books a session with you, they appear here.
                     </div>
+                ) : (
+                    <div className="flex flex-wrap items-start gap-6">
+                        <StudentList students={students} activeId={active.id} onPick={setActiveId} />
+                        <StudentDetail student={active} onWrap={(session) => setWrapId(session.id)} />
+                    </div>
                 )}
-                {students.map((student) => (
-                    <StudentCard key={student.id} student={student} />
-                ))}
             </div>
+
+            <WrapUpPanel session={wrapSession} onClose={() => setWrapId(null)} />
         </AuthenticatedLayout>
     );
 }

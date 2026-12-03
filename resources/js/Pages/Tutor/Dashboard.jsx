@@ -182,7 +182,7 @@ function WrapUpButton({ session, onClick }) {
         <div className="flex flex-wrap items-center gap-2">
             {done ? (
                 <span className="rounded-full border border-[#5d7a49] bg-[#EAF1D1] px-2.5 py-0.5 text-xs font-medium text-[#2f4a22]">
-                    {session.progress_note ? 'Note' : 'No note'}{' \u00B7 '}{photos} {photos === 1 ? 'photo' : 'photos'}
+                    {session.progress_note ? 'Note' : 'No note'}{photos > 0 ? ' \u00B7 ' + photos + (photos === 1 ? ' photo' : ' photos') : ''}
                 </span>
             ) : (
                 <span className="rounded-full border border-[#B98A00] bg-[#FBE7A6] px-2.5 py-0.5 text-xs font-medium text-[#6B4E00]">No note yet</span>
