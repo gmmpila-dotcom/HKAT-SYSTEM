@@ -38,6 +38,15 @@ class DashboardController extends Controller
             ->orderBy('start_time')
             ->get();
 
+        // Shown when there's nothing today, so the card still says what's next.
+        $upcoming = TutoringSession::with($with)
+            ->whereDate('session_date', '>', $now->toDateString())
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->orderBy('session_date')
+            ->orderBy('start_time')
+            ->limit(3)
+            ->get();
+
         $pendingRequests = TutoringSession::with($with)
             ->where('status', 'pending')
             ->orderBy('session_date')
@@ -52,7 +61,10 @@ class DashboardController extends Controller
             'revenueMonth' => (float) Payment::where('status', 'paid')
                 ->whereBetween('paid_at', [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()])
                 ->sum('amount'),
-            'pendingAmount' => (float) Payment::where('status', 'pending')->sum('amount'),
+            // Unpaid bookings that were cancelled aren't owed anymore.
+            'pendingAmount' => (float) Payment::where('status', 'pending')
+                ->whereHas('session', fn ($q) => $q->where('status', '!=', 'cancelled'))
+                ->sum('amount'),
             'activeStudents' => StudentProfile::count(),
             'newStudents' => StudentProfile::where('created_at', '>=', $now->copy()->startOfMonth())->count(),
             'activeTutors' => TutorProfile::where('is_verified', true)->count(),
@@ -63,6 +75,7 @@ class DashboardController extends Controller
 
         return Inertia::render('Admin/Dashboard', [
             'todaySessions' => $todaySessions,
+            'upcoming' => $upcoming,
             'pendingRequests' => $pendingRequests,
             'stats' => $stats,
         ]);

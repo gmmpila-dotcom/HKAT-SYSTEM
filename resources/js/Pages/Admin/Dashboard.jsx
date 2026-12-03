@@ -77,38 +77,42 @@ function SectionCard({ title, subtitle, badge, action, children }) {
     );
 }
 
-function TodayRow({ session }) {
+const TODAY_LIMIT = 5;
+
+// One compact line per session: time, student, subject and tutor, status.
+function SessionLine({ session, showDay = false }) {
     const student = session.student_profile || {};
     const tutor = session.tutor || {};
 
     return (
-        <div className="flex items-center gap-4 border-b border-black/40 px-6 py-4 last:border-b-0">
-            <div className="w-28 shrink-0 text-sm leading-snug">
-                <div className="font-semibold">{fmtTime(session.start_time)}{DASH}</div>
-                <div className="font-semibold">{fmtTime(session.end_time)}</div>
-                <div className="text-gray-600">{duration(session.start_time, session.end_time)}</div>
+        <div className="grid grid-cols-[minmax(7rem,auto)_minmax(0,1fr)_auto] items-center gap-4 border-b border-black/15 px-6 py-3 last:border-b-0 sm:grid-cols-[11rem_minmax(0,1fr)_auto]">
+            <div className="text-sm leading-snug">
+                {showDay && <div className="font-semibold text-[#006B6B]">{shortDay(session.session_date)}</div>}
+                <div className="font-semibold">{fmtTime(session.start_time)}{DASH}{fmtTime(session.end_time)}</div>
+                {!showDay && <div className="text-gray-600">{duration(session.start_time, session.end_time)}</div>}
             </div>
-            <span className="h-14 w-1 shrink-0 rounded-full" style={{ backgroundColor: tutorColor(session.tutor_id) }} />
-            <div className="min-w-0 flex-1">
-                <div className="text-lg font-semibold">{student.student_name || '-'}</div>
-                <div className="truncate text-gray-800">{session.subject}{DOT}{tutor.name || 'Tutor'} <span className="ml-2"><JoinButton session={session} /> <SessionProgress session={session} /></span></div>
+            <div className="flex min-w-0 items-center gap-3">
+                <span className="h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: tutorColor(session.tutor_id) }} />
+                <div className="min-w-0">
+                    <div className="truncate"><span className="font-semibold">{student.student_name || '-'}</span>{DOT}{session.subject}{DOT}{tutor.name || 'Tutor'}</div>
+                    {!showDay && <div className="flex flex-wrap items-center gap-2"><JoinButton session={session} /><SessionProgress session={session} /></div>}
+                </div>
             </div>
-            <span className="rounded-full bg-[#B3DFDF] px-4 py-1 text-sm">{STATUS_LABEL[session.status] || session.status}</span>
+            <span className="rounded-full bg-[#B3DFDF] px-3 py-0.5 text-sm">{STATUS_LABEL[session.status] || session.status}</span>
         </div>
     );
 }
 
-function StatRow({ label, note, value }) {
+function Stat({ label, value, note, highlight = false }) {
     return (
-        <div className="flex items-center justify-between gap-4 border-t border-black/40 px-6 py-6">
-            <div>
-                <div className="text-lg">{label}</div>
-                <div className="text-gray-700">{note}</div>
-            </div>
-            <div className="text-4xl font-bold" style={FONT_HEAD}>{value}</div>
+        <div className={'rounded-3xl border-[1.5px] border-black px-5 py-4 ' + (highlight ? 'bg-[#B3DFDF]' : 'bg-white')}>
+            <div className="text-sm uppercase tracking-wide text-gray-700">{label}</div>
+            <div className="mt-1 text-3xl font-bold" style={FONT_HEAD}>{value}</div>
+            <div className="text-gray-700">{note}</div>
         </div>
     );
 }
+
 function RequestRow({ request }) {
     const [busy, setBusy] = useState(false);
     const student = request.student_profile || {};
@@ -182,7 +186,8 @@ function RequestRow({ request }) {
     );
 }
 
-export default function Dashboard({ todaySessions = [], pendingRequests = [], stats = {} }) {
+export default function Dashboard({ todaySessions = [], upcoming = [], pendingRequests = [], stats = {} }) {
+    const [showAllToday, setShowAllToday] = useState(false);
     const { auth, errors = {} } = usePage().props;
     const firstName = (auth?.user?.name || '').split(' ')[0];
     const hour = new Date().getHours();
@@ -210,32 +215,36 @@ export default function Dashboard({ todaySessions = [], pendingRequests = [], st
                     <p className="rounded-2xl border-[1.5px] border-black bg-red-100 p-3 text-sm text-red-700">{errors.session}</p>
                 )}
 
-                <div className="grid gap-6 lg:grid-cols-3">
-                    <div className="lg:col-span-2">
-                        <SectionCard
-                            title="Today's sessions"
-                            subtitle="All tutors"
-                            action={<Link href={route('admin.sessions.index')} className="text-[#006B6B] underline">All sessions</Link>}
-                        >
-                            {todaySessions.length === 0 ? (
-                                <p className="px-6 py-5 text-gray-800">No sessions scheduled today.</p>
-                            ) : (
-                                todaySessions.map((session) => <TodayRow key={session.id} session={session} />)
-                            )}
-                        </SectionCard>
-                    </div>
-
-                    <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-white">
-                        <div className="bg-[#B3DFDF] px-6 py-5">
-                            <div className="text-lg uppercase tracking-wide text-gray-700">Revenue this month</div>
-                            <div className="mt-1 text-5xl font-bold" style={FONT_HEAD}>{money(stats.revenueMonth)}</div>
-                            <div className="mt-2 text-lg text-gray-800">{money(stats.pendingAmount)} pending payment</div>
-                        </div>
-                        <StatRow label="Active students" note={(stats.newStudents || 0) + ' enrolled this month'} value={stats.activeStudents || 0} />
-                        <StatRow label="Active tutors" note={(stats.awaitingTutors || 0) + ' awaiting verification'} value={stats.activeTutors || 0} />
-                        <StatRow label="Sessions this week" note={(stats.weekPending || 0) + ' still pending'} value={stats.sessionsThisWeek || 0} />
-                    </section>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <Stat highlight label="Revenue this month" value={money(stats.revenueMonth)} note={money(stats.pendingAmount) + ' pending payment'} />
+                    <Stat label="Active students" value={stats.activeStudents || 0} note={(stats.newStudents || 0) + ' enrolled this month'} />
+                    <Stat label="Active tutors" value={stats.activeTutors || 0} note={(stats.awaitingTutors || 0) + ' awaiting verification'} />
+                    <Stat label="Sessions this week" value={stats.sessionsThisWeek || 0} note={(stats.weekPending || 0) + ' still pending'} />
                 </div>
+
+                <SectionCard
+                    title={'Today\u2019s sessions' + DOT + todaySessions.length}
+                    subtitle="All tutors"
+                    action={<Link href={route('admin.sessions.index')} className="text-[#006B6B] underline">All sessions</Link>}
+                >
+                    {todaySessions.length === 0 ? (
+                        <>
+                            <p className="px-6 py-4 text-gray-800">
+                                No sessions today.{upcoming.length > 0 && <span className="font-semibold"> Coming up next:</span>}
+                            </p>
+                            {upcoming.map((session) => <SessionLine key={session.id} session={session} showDay />)}
+                        </>
+                    ) : (
+                        <>
+                            {(showAllToday ? todaySessions : todaySessions.slice(0, TODAY_LIMIT)).map((session) => <SessionLine key={session.id} session={session} />)}
+                            {todaySessions.length > TODAY_LIMIT && (
+                                <button type="button" onClick={() => setShowAllToday(!showAllToday)} className="w-full border-t border-black/15 px-6 py-3 text-left text-[#006B6B] underline hover:bg-gray-50">
+                                    {showAllToday ? 'Show less' : 'Show ' + (todaySessions.length - TODAY_LIMIT) + ' more'}
+                                </button>
+                            )}
+                        </>
+                    )}
+                </SectionCard>
 
                 <SectionCard title="Pending session requests" badge={requestCount + ' need confirmation'}>
                     {requestCount === 0 ? (
