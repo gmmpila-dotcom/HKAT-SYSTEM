@@ -178,6 +178,13 @@ function StudentDetail({ student, onWrap }) {
                 </Link>
             </section>
 
+            {student.notesForTutors && (
+                <section className="rounded-3xl border border-[#d9c27a] bg-[#FFF8DC] px-6 py-4">
+                    <div className="text-sm font-bold uppercase tracking-wide text-[#6B4E00]">From {student.name}&rsquo;s parent</div>
+                    <p className="mt-1 whitespace-pre-line text-lg leading-relaxed">{student.notesForTutors}</p>
+                </section>
+            )}
+
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <Stat label="Sessions with you" value={student.stats.sessions} />
                 <Stat label="Hours" value={num(student.stats.hours)} />
