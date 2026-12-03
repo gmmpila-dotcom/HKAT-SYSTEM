@@ -12,7 +12,18 @@ class Conversation extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['parent_id', 'tutor_id', 'session_id'];
+    protected $fillable = ['parent_id', 'tutor_id', 'session_id', 'parent_archived_at', 'tutor_archived_at'];
+
+    protected $casts = [
+        'parent_archived_at' => 'datetime',
+        'tutor_archived_at' => 'datetime',
+    ];
+
+    /** The column that holds this user's own "archived" time. */
+    public function archiveColumnFor(User $user): string
+    {
+        return (int) $user->id === (int) $this->parent_id ? 'parent_archived_at' : 'tutor_archived_at';
+    }
 
     public function parent(): BelongsTo
     {

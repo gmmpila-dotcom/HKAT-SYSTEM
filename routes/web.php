@@ -124,6 +124,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/messages', [MessageController::class, 'store'])->name('messages.store');
     Route::get('/messages/{conversation}', [MessageController::class, 'show'])->name('messages.show');
     Route::post('/messages/{conversation}', [MessageController::class, 'send'])->name('messages.send');
+    Route::patch('/messages/{conversation}/archive', [MessageController::class, 'archive'])->name('messages.archive');
 });
 
 Route::middleware('auth')->group(function () {
