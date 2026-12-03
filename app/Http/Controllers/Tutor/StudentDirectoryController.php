@@ -109,6 +109,7 @@ class StudentDirectoryController extends Controller
             'id' => $student->id,
             'name' => $student->student_name,
             'grade' => $student->grade_level,
+            'notesForTutors' => $student->notes,
             'parent' => ['name' => $student->parent?->name, 'phone' => $student->parent?->phone],
             'conversationId' => $conversation,
             'subjects' => $sessions->pluck('subject')->unique()->values()->all(),

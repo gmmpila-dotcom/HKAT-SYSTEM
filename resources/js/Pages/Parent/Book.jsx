@@ -167,7 +167,7 @@ function TutorCard({ tutor, selected, unavailable, busyAt, onSelect }) {
         </div>
     );
 }
-export default function Book({ tutors = [], students = [], onlinePaymentsEnabled = false, standardRates = null, prefill = null }) {
+export default function Book({ tutors = [], students = [], onlinePaymentsEnabled = false, standardRates = null, prefill = null, childId = null }) {
     const [kind, setKind] = useState(prefill ? kindOf(prefill.subject) : 'academic');
     const [length, setLength] = useState(prefill ? String(prefill.hours) : '1');
     useEffect(() => { if (kind === 'art') setLength('2'); }, [kind]);
@@ -175,7 +175,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
     const [busy, setBusy] = useState([]);
 
     const { data, setData, post, errors, processing } = useForm({
-        student_profile_id: prefill ? String(prefill.student_profile_id) : (students.length === 1 ? String(students[0].id) : ''),
+        student_profile_id: prefill ? String(prefill.student_profile_id) : childId ? String(childId) : (students.length === 1 ? String(students[0].id) : ''),
         tutor_id: prefill ? String(prefill.tutor_id) : '',
         subject: prefill ? prefill.subject : '',
         session_type: prefill ? prefill.session_type : '1on1',

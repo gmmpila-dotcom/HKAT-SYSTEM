@@ -70,6 +70,8 @@ class BookingController extends Controller
             'onlinePaymentsEnabled' => ! empty(config('services.paymongo.secret_key')),
             'standardRates' => StandardRates::all(),
             'prefill' => $this->bookAgainPrefill($request),
+            // "Book for Wilbert" on My Child: pick that child (only if it's theirs).
+            'childId' => StudentProfile::where('parent_id', $user->id)->whereKey($request->integer('child'))->value('id'),
         ]);
     }
 
