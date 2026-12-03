@@ -29,8 +29,8 @@ class CredentialController extends Controller
     {
         $this->own($request, $credential);
         // The form sends every field; an optional field left out means "clear it".
-        $data = ['organization' => null, 'period' => null, 'details' => null]
-            + $request->validate($this->rules(), $this->messages());
+        $data = $request->validate($this->rules(), $this->messages())
+            + ['organization' => null, 'period' => null, 'details' => null];
 
         SafeWrite::run(fn () => $credential->update($data), 'Your changes couldn’t be saved. Please try again.');
 
