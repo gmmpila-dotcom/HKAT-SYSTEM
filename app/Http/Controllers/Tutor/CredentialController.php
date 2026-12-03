@@ -28,7 +28,9 @@ class CredentialController extends Controller
     public function update(Request $request, TutorCredential $credential): RedirectResponse
     {
         $this->own($request, $credential);
-        $data = $request->validate($this->rules(), $this->messages());
+        // The form sends every field; an optional field left out means "clear it".
+        $data = ['organization' => null, 'period' => null, 'details' => null]
+            + $request->validate($this->rules(), $this->messages());
 
         SafeWrite::run(fn () => $credential->update($data), 'Your changes couldn’t be saved. Please try again.');
 
