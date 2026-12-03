@@ -18,7 +18,6 @@ class TutorProfile extends Model
         'credential',
         'specializations',
         'categories',
-        'experience',
         'years_experience',
         'is_verified',
         'rating',
@@ -27,7 +26,6 @@ class TutorProfile extends Model
     protected $casts = [
         'specializations' => 'array',
         'categories' => 'array',
-        'experience' => 'array',
         'is_verified' => 'boolean',
         'rating' => 'decimal:2',
     ];
@@ -35,6 +33,12 @@ class TutorProfile extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Certifications, experience, education and awards, in the tutor's order. */
+    public function credentials(): HasMany
+    {
+        return $this->hasMany(TutorCredential::class)->orderBy('sort_order')->orderBy('id');
     }
 
     public function sessions(): HasMany

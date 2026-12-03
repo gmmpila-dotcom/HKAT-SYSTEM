@@ -5,7 +5,6 @@ import { useState } from 'react';
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const DOT = ' \u00B7 ';
 const DAYS = [['sun', 'SUN'], ['mon', 'MON'], ['tue', 'TUE'], ['wed', 'WED'], ['thu', 'THU'], ['fri', 'FRI'], ['sat', 'SAT']];
-const TIME_OPTIONS = Array.from({ length: 14 }, (_, i) => String(i + 7).padStart(2, '0') + ':00');
 const FIELD = 'block w-full rounded-2xl border border-black bg-white px-3 py-2 focus:border-black focus:ring-0';
 
 function fmtTime(value) {
@@ -175,90 +174,200 @@ function AboutCard({ profile }) {
     );
 }
 
+// Availability is saved as whole hours per day ("07:00", "08:00", ...).
+// On screen it's shown and edited as ranges: 7:00 AM – 2:00 PM, 5:00 PM – 9:00 PM.
+const FIRST_HOUR = 7;
+const LAST_END = 21; // the last hour slot is 8:00 PM, so a range can end at 9:00 PM
+
+function hourLabel(h) {
+    return fmtTime(String(h).padStart(2, '0') + ':00');
+}
+
+function toRanges(times) {
+    const hours = [...new Set((times || []).map((t) => Number(String(t).slice(0, 2))))].sort((a, b) => a - b);
+    const ranges = [];
+    hours.forEach((h) => {
+        const last = ranges[ranges.length - 1];
+        if (last && last[1] === h) last[1] = h + 1;
+        else ranges.push([h, h + 1]);
+    });
+    return ranges;
+}
+
+function toTimes(ranges) {
+    const hours = new Set();
+    ranges.forEach(([from, to]) => {
+        for (let h = from; h < to; h += 1) hours.add(h);
+    });
+    return [...hours].sort((a, b) => a - b).map((h) => String(h).padStart(2, '0') + ':00');
+}
+
+function rangesText(times) {
+    const ranges = toRanges(times);
+    if (ranges.length === 0) return null;
+    return ranges.map(([from, to]) => (to - from === 1 ? hourLabel(from) + ' (1 hr)' : hourLabel(from) + ' – ' + hourLabel(to))).join(', ');
+}
+
+function Switch({ on, onChange, label }) {
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={on ? 'true' : 'false'}
+            aria-label={label}
+            onClick={() => onChange(!on)}
+            className={'relative h-6 w-11 shrink-0 rounded-full border border-black transition ' + (on ? 'bg-[#006B6B]' : 'bg-gray-200')}
+        >
+            <span className={'absolute top-0.5 h-4 w-4 rounded-full border border-black bg-white transition-all ' + (on ? 'left-[1.35rem]' : 'left-0.5')} />
+        </button>
+    );
+}
+
+function HourSelect({ value, from, to, onChange, label }) {
+    const options = [];
+    for (let h = from; h <= to; h += 1) options.push(h);
+    return (
+        <select
+            aria-label={label}
+            value={value}
+            onChange={(e) => onChange(Number(e.target.value))}
+            className="rounded-xl border border-black py-1 pl-2 pr-7 text-sm focus:border-[#006B6B] focus:ring-[#006B6B]"
+        >
+            {options.map((h) => <option key={h} value={h}>{hourLabel(h)}</option>)}
+        </select>
+    );
+}
+
 function AvailabilityCard({ profile }) {
     const [editing, setEditing] = useState(false);
-    const [slots, setSlots] = useState(profile.availability);
-    const [adding, setAdding] = useState(null);
+    const [days, setDays] = useState({});
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
     const [failed, setFailed] = useState('');
 
     const begin = () => {
-        setSlots(profile.availability);
+        const next = {};
+        DAYS.forEach(([key]) => { next[key] = toRanges(profile.availability[key]); });
+        setDays(next);
+        setFailed('');
         setEditing(true);
     };
 
-    const addSlot = (day, time) => {
-        if (!time) return;
-        const next = [...new Set([...(slots[day] || []), time])].sort();
-        setSlots({ ...slots, [day]: next });
-        setAdding(null);
+    const setDay = (key, ranges) => setDays({ ...days, [key]: ranges });
+    const setRange = (key, index, part, hour) => {
+        const ranges = days[key].map((r) => [...r]);
+        ranges[index][part] = hour;
+        if (ranges[index][1] <= ranges[index][0]) {
+            if (part === 0) ranges[index][1] = Math.min(hour + 1, LAST_END);
+            else ranges[index][0] = Math.max(hour - 1, FIRST_HOUR);
+        }
+        setDay(key, ranges);
+    };
+    const addRange = (key) => {
+        const ranges = days[key];
+        const lastEnd = ranges.length ? ranges[ranges.length - 1][1] : 8;
+        const from = Math.min(lastEnd + 1, LAST_END - 1);
+        setDay(key, [...ranges, [from, Math.min(from + 2, LAST_END)]]);
+    };
+    const copyToAll = (key) => {
+        const next = {};
+        DAYS.forEach(([k]) => { next[k] = days[key].map((r) => [...r]); });
+        setDays(next);
     };
 
-    const removeSlot = (day, time) => setSlots({ ...slots, [day]: (slots[day] || []).filter((t) => t !== time) });
-
     const save = () => {
+        const availability = {};
+        DAYS.forEach(([key]) => { availability[key] = toTimes(days[key] || []); });
         setBusy(true);
-        router.patch(route('tutor.availability.update'), { availability: slots }, {
+        router.patch(route('tutor.availability.update'), { availability }, {
             preserveScroll: true,
-            onSuccess: () => { setEditing(false); setFailed(''); setNotice('Saved \u2713'); setTimeout(() => setNotice(''), 4000); },
+            onSuccess: () => { setEditing(false); setFailed(''); setNotice('Saved ✓'); setTimeout(() => setNotice(''), 4000); },
             onError: (errs) => { setNotice(''); setFailed(Object.values(errs)[0] || 'Could not save. Please try again.'); },
             onFinish: () => setBusy(false),
         });
     };
-
-    const view = editing ? slots : profile.availability;
 
     return (
         <Panel
             id="availability"
             title="Availability"
             action={
-                editing
-                    ? <SmallButton onClick={save} disabled={busy}>{busy ? 'Saving...' : 'Save'}</SmallButton>
-                    : <SmallButton onClick={begin}>Edit</SmallButton>
+                editing ? (
+                    <span className="flex gap-2">
+                        <SmallButton onClick={() => setEditing(false)} disabled={busy}>Cancel</SmallButton>
+                        <SmallButton onClick={save} disabled={busy}>{busy ? 'Saving...' : 'Save'}</SmallButton>
+                    </span>
+                ) : (
+                    <SmallButton onClick={begin}>Edit</SmallButton>
+                )
             }
         >
             {notice && <p className="bg-[#BFEBC4] px-6 py-2 text-green-900">{notice}</p>}
             {failed && <p className="bg-red-100 px-6 py-2 text-red-800">{failed}</p>}
-            {editing && <p className="bg-[#FFF4CC] px-6 py-2 text-sm text-gray-800">You are editing. Press Save to keep your changes.</p>}
-            <div className="bg-[#EAF1D1]">
-                {DAYS.map(([key, label]) => {
-                    const list = view[key] || [];
-                    return (
-                        <div key={key} className="flex flex-wrap items-center gap-3 border-b border-black/50 px-6 py-4 last:border-b-0">
-                            <span className="w-14 text-lg">{label}</span>
-                            {list.length === 0 && <span className="text-gray-600">No available slots</span>}
-                            {list.map((time) => (
-                                <span key={time} className="inline-flex items-center gap-2 rounded-full bg-[#B3DFDF] px-3 py-1">
-                                    {fmtTime(time)}
-                                    {editing && (
-                                        <button type="button" onClick={() => removeSlot(key, time)} aria-label={'Remove ' + fmtTime(time)} className="text-gray-700 hover:text-black">&times;</button>
+
+            {!editing ? (
+                <div className="bg-[#EAF1D1]">
+                    {DAYS.map(([key, label]) => {
+                        const text = rangesText(profile.availability[key]);
+                        return (
+                            <div key={key} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 border-b border-black/20 px-6 py-3 last:border-b-0">
+                                <span className="font-bold">{label}</span>
+                                <span className={text ? '' : 'text-gray-600'}>{text || 'Not available'}</span>
+                            </div>
+                        );
+                    })}
+                </div>
+            ) : (
+                <div>
+                    {DAYS.map(([key, label]) => {
+                        const ranges = days[key] || [];
+                        const on = ranges.length > 0;
+                        return (
+                            <div key={key} className="border-b border-black/15 px-6 py-3 last:border-b-0">
+                                <div className="flex items-center gap-3">
+                                    <span className="w-10 font-bold">{label}</span>
+                                    <Switch on={on} label={label + ' available'} onChange={(value) => setDay(key, value ? [[8, 17]] : [])} />
+                                    {!on && <span className="text-gray-600">Not available</span>}
+                                    {on && (
+                                        <button type="button" onClick={() => copyToAll(key)} className="ml-auto text-sm text-[#006B6B] underline">
+                                            Copy to all days
+                                        </button>
                                     )}
-                                </span>
-                            ))}
-                            {editing && (
-                                adding === key ? (
-                                    <select autoFocus defaultValue="" onChange={(e) => addSlot(key, e.target.value)} onBlur={() => setAdding(null)} className="rounded-full border border-black py-1 focus:border-black focus:ring-0">
-                                        <option value="" disabled>Pick time</option>
-                                        {TIME_OPTIONS.map((time) => (
-                                            <option key={time} value={time}>{fmtTime(time)}</option>
+                                </div>
+                                {on && (
+                                    <div className="mt-2 space-y-2 pl-[3.25rem]">
+                                        {ranges.map(([from, to], index) => (
+                                            <div key={index} className="flex flex-wrap items-center gap-2">
+                                                <HourSelect label={label + ' from'} value={from} from={FIRST_HOUR} to={LAST_END - 1} onChange={(h) => setRange(key, index, 0, h)} />
+                                                <span className="text-sm">to</span>
+                                                <HourSelect label={label + ' to'} value={to} from={FIRST_HOUR + 1} to={LAST_END} onChange={(h) => setRange(key, index, 1, h)} />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setDay(key, ranges.filter((_, i) => i !== index))}
+                                                    aria-label={'Remove ' + label + ' ' + hourLabel(from) + ' to ' + hourLabel(to)}
+                                                    className="flex h-7 w-7 items-center justify-center rounded-full text-lg text-gray-700 hover:bg-gray-100"
+                                                >
+                                                    &times;
+                                                </button>
+                                            </div>
                                         ))}
-                                    </select>
-                                ) : (
-                                    <button type="button" onClick={() => setAdding(key)} aria-label={'Add a time on ' + label} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#B3DFDF] text-xl hover:opacity-80">+</button>
-                                )
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-            <p className="border-t border-black/50 px-6 py-3 text-sm text-gray-600">
-                Your availability is saved on your profile. The studio uses it when assigning sessions.
+                                        {ranges[ranges.length - 1][1] < LAST_END && (
+                                            <button type="button" onClick={() => addRange(key)} className="text-sm text-[#006B6B] underline">+ Add range</button>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+            <p className="border-t border-black/30 px-6 py-3 text-sm text-gray-600">
+                The studio uses this when assigning sessions. Parents can book you during these hours.
             </p>
         </Panel>
     );
 }
+
 function PortfolioCard({ profile }) {
     const [open, setOpen] = useState(false);
     const { data, setData, post, processing, errors, reset } = useForm({ image: null, title: '', tag: '' });
@@ -316,43 +425,140 @@ function PortfolioCard({ profile }) {
     );
 }
 
-function pick(item, keys) {
-    for (const key of keys) {
-        if (item && item[key]) return String(item[key]);
-    }
-    return '';
+const CREDENTIAL_TYPES = [
+    ['certification', 'Certification'],
+    ['experience', 'Experience'],
+    ['education', 'Education'],
+    ['award', 'Award'],
+];
+
+function CredentialIcon({ type }) {
+    const tint = { certification: 'bg-[#EAF1D1]', experience: 'bg-[#B3DFDF]', education: 'bg-[#E3EEF9]', award: 'bg-[#FDE08A]' }[type] || 'bg-[#B3DFDF]';
+    const label = (CREDENTIAL_TYPES.find(([key]) => key === type) || [null, 'Item'])[1];
+    const paths = {
+        certification: <><circle cx="12" cy="9" r="5" /><path d="M9 13.5L7.5 21l4.5-2.5 4.5 2.5-1.5-7.5" /></>,
+        experience: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18" /></>,
+        education: <><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11v5c3 2 9 2 12 0v-5" /></>,
+        award: <><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></>,
+    };
+    return (
+        <span className={'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#006B6B] ' + tint}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label={label}>
+                {paths[type] || paths.experience}
+            </svg>
+        </span>
+    );
 }
 
-function normalize(item) {
-    if (typeof item === 'string') return { title: item, sub: '', note: '', cert: false };
-    const title = pick(item, ['title', 'name', 'position', 'role', 'certificate', 'certification']);
-    const org = pick(item, ['organization', 'organisation', 'company', 'institution', 'school', 'place', 'issuer', 'org']);
-    const when = pick(item, ['period', 'years', 'year', 'date', 'duration']);
-    const note = pick(item, ['description', 'details', 'summary']);
-    const cert = /cert|licen|training|workshop/i.test(pick(item, ['type', 'kind']) + ' ' + title);
-    return { title, sub: [org, when].filter(Boolean).join(DOT), note, cert };
-}
+function CredentialForm({ item, onClose }) {
+    const { data, setData, post, patch, processing, errors } = useForm({
+        type: item?.type || 'certification',
+        title: item?.title || '',
+        organization: item?.organization || '',
+        period: item?.period || '',
+        details: item?.details || '',
+    });
 
-function ExperienceCard({ items }) {
-    const rows = (items || []).map(normalize).filter((row) => row.title);
+    const submit = (e) => {
+        e.preventDefault();
+        const options = { preserveScroll: true, onSuccess: onClose };
+        if (item) patch(route('tutor.credentials.update', item.id), options);
+        else post(route('tutor.credentials.store'), options);
+    };
+
+    const input = 'mt-1 block w-full rounded-xl border border-black px-3 py-2 focus:border-[#006B6B] focus:ring-[#006B6B]';
 
     return (
-        <Panel title="Certifications & Experiences">
-            {rows.length === 0 ? (
-                <p className="p-6 text-gray-600">No certifications or experience listed yet. Ask the studio to add them to your profile.</p>
+        <form onSubmit={submit} className="m-4 space-y-3 rounded-2xl border-2 border-[#006B6B] bg-[#F4F8EC] p-4">
+            <div className="font-bold">{item ? 'Editing: ' + item.title : 'Add a certification or experience'}</div>
+            <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                <label className="block text-sm">Type
+                    <select className={input} value={data.type} onChange={(e) => setData('type', e.target.value)}>
+                        {CREDENTIAL_TYPES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    </select>
+                </label>
+                <label className="block text-sm">Title
+                    <input className={input} value={data.title} onChange={(e) => setData('title', e.target.value)} placeholder="Certificate, job, school or award" />
+                    {errors.title && <span className="text-red-700">{errors.title}</span>}
+                </label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                <label className="block text-sm">Organization <span className="text-gray-600">(optional)</span>
+                    <input className={input} value={data.organization} onChange={(e) => setData('organization', e.target.value)} placeholder="School, company or event" />
+                    {errors.organization && <span className="text-red-700">{errors.organization}</span>}
+                </label>
+                <label className="block text-sm">Years <span className="text-gray-600">(optional)</span>
+                    <input className={input} value={data.period} maxLength={60} onChange={(e) => setData('period', e.target.value)} placeholder="2021 – Present" />
+                    {errors.period && <span className="text-red-700">{errors.period}</span>}
+                </label>
+            </div>
+            <label className="block text-sm">Details <span className="text-gray-600">(optional)</span>
+                <textarea rows={2} maxLength={1000} className={input} value={data.details} onChange={(e) => setData('details', e.target.value)} />
+            </label>
+            {errors.type && <p className="text-sm text-red-700">{errors.type}</p>}
+            <div className="flex justify-end gap-2">
+                <button type="button" onClick={onClose} className="rounded-full border border-black bg-white px-4 py-1.5">Cancel</button>
+                <button type="submit" disabled={processing} className="rounded-full border border-[#006B6B] bg-[#006B6B] px-5 py-1.5 font-semibold text-white disabled:opacity-60">
+                    {processing ? 'Saving...' : 'Save'}
+                </button>
+            </div>
+        </form>
+    );
+}
+
+function CredentialRow({ item, onEdit }) {
+    const [confirming, setConfirming] = useState(false);
+    const kind = (CREDENTIAL_TYPES.find(([key]) => key === item.type) || [null, ''])[1];
+    const sub = [kind, item.organization, item.period].filter(Boolean).join(DOT);
+
+    return (
+        <div className="flex items-start gap-4 border-b border-black/15 px-6 py-4 last:border-b-0">
+            <CredentialIcon type={item.type} />
+            <div className="min-w-0 flex-1">
+                <div className="text-lg font-semibold">{item.title}</div>
+                <div className="text-sm text-gray-700">{sub}</div>
+                {item.details && <div className="mt-1 text-sm text-gray-700">{item.details}</div>}
+            </div>
+            {confirming ? (
+                <span className="flex shrink-0 flex-wrap items-center justify-end gap-2 text-sm">
+                    <span>Remove this?</span>
+                    <button
+                        type="button"
+                        onClick={() => router.delete(route('tutor.credentials.destroy', item.id), { preserveScroll: true })}
+                        className="rounded-full border border-red-700 bg-red-700 px-3 py-1 text-white hover:bg-red-800"
+                    >
+                        Yes, remove
+                    </button>
+                    <button type="button" onClick={() => setConfirming(false)} className="rounded-full border border-black bg-white px-3 py-1">Keep</button>
+                </span>
             ) : (
-                rows.map((row, index) => (
-                    <div key={row.title + index} className="flex items-start gap-4 border-b border-black/40 px-6 py-4 last:border-b-0">
-                        <span className={'flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl ' + (row.cert ? 'bg-[#EAF1D1]' : 'bg-[#B3DFDF]')} aria-hidden="true">
-                            {row.cert ? '\u2605' : '\u25A0'}
-                        </span>
-                        <div>
-                            <div className="text-lg">{row.title}</div>
-                            {row.sub && <div className="text-gray-600">{row.sub}</div>}
-                            {row.note && <div className="text-sm text-gray-600">{row.note}</div>}
-                        </div>
-                    </div>
-                ))
+                <span className="flex shrink-0 gap-2">
+                    <button type="button" onClick={onEdit} className="rounded-full border border-black bg-white px-3 py-1 text-sm hover:bg-gray-50">Edit</button>
+                    <button type="button" onClick={() => setConfirming(true)} className="rounded-full border border-red-700 bg-white px-3 py-1 text-sm text-red-700 hover:bg-red-50">Remove</button>
+                </span>
+            )}
+        </div>
+    );
+}
+
+function CredentialsCard({ items = [] }) {
+    const [editing, setEditing] = useState(null); // null, 'new', or an item id
+
+    return (
+        <Panel
+            title="Certifications & Experiences"
+            action={editing !== 'new' && <SmallButton onClick={() => setEditing('new')}>+ Add</SmallButton>}
+        >
+            {editing === 'new' && <CredentialForm onClose={() => setEditing(null)} />}
+            {items.length === 0 && editing !== 'new' && (
+                <p className="p-6 text-gray-600">Nothing listed yet. Add your certifications, work experience, schooling and awards so parents know your background.</p>
+            )}
+            {items.map((item) =>
+                editing === item.id ? (
+                    <CredentialForm key={item.id} item={item} onClose={() => setEditing(null)} />
+                ) : (
+                    <CredentialRow key={item.id} item={item} onEdit={() => setEditing(item.id)} />
+                ),
             )}
         </Panel>
     );
@@ -396,6 +602,9 @@ export default function EditProfile({ profile, reviews = [], rating, status }) {
         'availability-updated': 'Availability saved.',
         'portfolio-updated': 'Portfolio updated.',
         'profile-updated': 'Profile saved.',
+        'credential-added': 'Added to your profile.',
+        'credential-updated': 'Changes saved.',
+        'credential-removed': 'Removed from your profile.',
     }[status];
 
     return (
@@ -411,7 +620,7 @@ export default function EditProfile({ profile, reviews = [], rating, status }) {
                     <div className="space-y-6 lg:col-span-3">
                         <AboutCard profile={profile} />
                         <PortfolioCard profile={profile} />
-                        <ExperienceCard items={profile.experience} />
+                        <CredentialsCard items={profile.credentials} />
                     </div>
                     <div className="space-y-6 lg:col-span-2">
                         <AvailabilityCard profile={profile} />

@@ -69,6 +69,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/tutor/schedule', [\App\Http\Controllers\Tutor\ScheduleController::class, 'index'])->name('tutor.schedule.index');
     Route::patch('/tutor/availability', [\App\Http\Controllers\Tutor\MyProfileController::class, 'updateAvailability'])->name('tutor.availability.update');
     Route::post('/tutor/portfolio', [\App\Http\Controllers\Tutor\MyProfileController::class, 'storePortfolio'])->name('tutor.portfolio.store');
+    Route::post('/tutor/credentials', [\App\Http\Controllers\Tutor\CredentialController::class, 'store'])->name('tutor.credentials.store');
+    Route::patch('/tutor/credentials/{credential}', [\App\Http\Controllers\Tutor\CredentialController::class, 'update'])->name('tutor.credentials.update');
+    Route::delete('/tutor/credentials/{credential}', [\App\Http\Controllers\Tutor\CredentialController::class, 'destroy'])->name('tutor.credentials.destroy');
     Route::delete('/tutor/portfolio/{index}', [\App\Http\Controllers\Tutor\MyProfileController::class, 'destroyPortfolio'])->whereNumber('index')->name('tutor.portfolio.destroy');
 
     Route::get('/tutor/students', [\App\Http\Controllers\Tutor\StudentDirectoryController::class, 'index'])->name('tutor.students.index');
