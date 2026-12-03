@@ -49,3 +49,36 @@ test('non-parent users cannot access the parent dashboard', function () {
 
     $response->assertForbidden();
 });
+
+test('the parent dashboard sidebar gets the newest tutor note with its session photos', function () {
+    $parent = User::factory()->create(['role' => 'parent']);
+    $tutor = User::factory()->create(['role' => 'tutor', 'name' => 'Glenn Pila']);
+    $session = createDashboardSession($parent, $tutor, 'Wilbert');
+
+    \App\Models\ProgressNote::create([
+        'student_profile_id' => $session->student_profile_id,
+        'tutor_id' => $tutor->id,
+        'note' => 'Older note',
+    ]);
+    $this->travel(1)->minutes();
+    \App\Models\ProgressNote::create([
+        'student_profile_id' => $session->student_profile_id,
+        'tutor_id' => $tutor->id,
+        'session_id' => $session->id,
+        'note' => 'Wilbert wrote a full paragraph.',
+    ]);
+    foreach (range(1, 4) as $i) {
+        \App\Models\SessionPhoto::create(['session_id' => $session->id, 'tutor_id' => $tutor->id, 'path' => 'session-photos/'.$i.'.jpg']);
+    }
+
+    $this->actingAs($parent)->get(route('parent.dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('latestNote.note', 'Wilbert wrote a full paragraph.')
+            ->where('latestNote.subject', 'Math')
+            ->where('latestNote.photoCount', 4)
+            ->has('latestNote.photos', 3));
+
+    // Another parent's dashboard doesn't see it.
+    $this->actingAs(User::factory()->create(['role' => 'parent']))->get(route('parent.dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->where('latestNote', null));
+});

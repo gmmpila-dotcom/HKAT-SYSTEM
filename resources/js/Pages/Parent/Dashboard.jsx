@@ -19,6 +19,9 @@ const STATUS_STYLES = {
     cancelled: 'bg-red-100 text-red-700',
 };
 
+const STATUS_LABEL = { pending: 'Waiting for confirmation', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled' };
+const PAYMENT_LABEL = { pending: 'Not paid yet', paid: 'Paid', failed: 'Payment failed' };
+
 const PAYMENT_STYLES = {
     pending: 'bg-white text-gray-700',
     paid: 'bg-[#BFEBC4] text-gray-800',
@@ -61,7 +64,7 @@ function fmtTime(value) {
 
 function Badge({ children, className = '' }) {
     return (
-        <span className={'inline-flex items-center rounded-full border border-black/60 px-3 py-0.5 text-xs capitalize ' + className}>
+        <span className={'inline-flex items-center rounded-full border border-black/60 px-3 py-0.5 text-xs ' + className}>
             {children}
         </span>
     );
@@ -111,8 +114,8 @@ function SessionRow({ session, onDetails }) {
                     {fmtTime(session.start_time)} - {fmtTime(session.end_time)} &middot; {(session.tutor?.name ? teacherName(session.tutor.name) : 'Tutor')}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <Badge className={STATUS_STYLES[session.status] || STATUS_STYLES.pending}>{session.status}</Badge>
-                    <Badge className={PAYMENT_STYLES[paymentStatus] || PAYMENT_STYLES.pending}>Payment {paymentStatus}</Badge>
+                    <Badge className={STATUS_STYLES[session.status] || STATUS_STYLES.pending}>{STATUS_LABEL[session.status] || session.status}</Badge>
+                    <Badge className={PAYMENT_STYLES[paymentStatus] || PAYMENT_STYLES.pending}>{PAYMENT_LABEL[paymentStatus] || paymentStatus}</Badge>
                     <Link
                         href={route('messages.store')}
                         method="post"
@@ -235,7 +238,7 @@ function Stars({ rating }) {
 
 const RATING_WORDS = { 1: 'Poor', 2: 'Fair', 3: 'Good', 4: 'Very good', 5: 'Excellent' };
 
-function ReviewItem({ session }) {
+function ReviewItem({ session, as: Tag = 'li' }) {
     const [rating, setRating] = useState(0);
     const [comment, setComment] = useState('');
     const [busy, setBusy] = useState(false);
@@ -254,7 +257,7 @@ function ReviewItem({ session }) {
     };
 
     return (
-        <li className="border-b border-black/20 px-6 py-4 last:border-b-0">
+        <Tag className="border-b border-black/20 px-6 py-4 last:border-b-0">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                     <div className="font-semibold">{session.subject} &middot; {tutor}</div>
@@ -286,7 +289,7 @@ function ReviewItem({ session }) {
                 </div>
             )}
             {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
-        </li>
+        </Tag>
     );
 }
 
@@ -326,6 +329,74 @@ function HistoryRow({ session }) {
     );
 }
 
+// One review at a time. After a review is sent the page reloads and the next one shows.
+function ReviewQueue({ sessions }) {
+    const [index, setIndex] = useState(0);
+    if (sessions.length === 0) return null;
+    const at = index % sessions.length;
+    const session = sessions[at];
+
+    return (
+        <section className="overflow-hidden rounded-3xl border-[2px] border-[#E8A317] bg-white">
+            <div className="flex items-start justify-between gap-3 border-b border-[#E8A317]/60 bg-[#FBE7A6] px-6 py-4">
+                <div>
+                    <h3 className="text-2xl" style={FONT_HEAD}>
+                        {sessions.length === 1 ? '1 session to review' : sessions.length + ' sessions to review'}
+                    </h3>
+                    <p className="text-sm text-[#6B4E00]">
+                        {sessions.length > 1 ? (at + 1) + ' of ' + sessions.length + '. ' : ''}Tap a star to rate.
+                    </p>
+                </div>
+                {sessions.length > 1 && (
+                    <button type="button" onClick={() => setIndex(at + 1)} className="shrink-0 rounded-full border border-[#6B4E00]/50 bg-white px-3 py-1 text-sm text-[#6B4E00] hover:bg-[#FFF8DC]">
+                        Skip
+                    </button>
+                )}
+            </div>
+            <ReviewItem key={session.id} session={session} as="div" />
+        </section>
+    );
+}
+
+function NoteCard({ note }) {
+    return (
+        <Card title="Latest from tutors">
+            <div className="space-y-3 p-5">
+                {note ? (
+                    <>
+                        <div className="rounded-2xl border border-black/40 bg-white px-4 py-3">
+                            <p className="line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-gray-900">
+                                {note.subject ? '“' + note.subject + '” — ' : ''}{note.note}
+                            </p>
+                            <p className="mt-2 text-xs text-gray-600">
+                                {(note.tutor ? teacherName(note.tutor) : 'Tutor') + (note.date ? ' · ' + formatDate(note.date) : '')}
+                            </p>
+                        </div>
+                        {note.photos.length > 0 && (
+                            <Link href={route('parent.progress.gallery')} className="flex gap-2" aria-label="Open the photo gallery">
+                                {note.photos.map((src, i) => {
+                                    const extra = note.photoCount - note.photos.length;
+                                    const last = i === note.photos.length - 1 && extra > 0;
+                                    return (
+                                        <span key={src} className="relative block h-16 w-20 overflow-hidden rounded-xl border border-black/30 bg-white">
+                                            <img src={src} alt="" className="h-full w-full object-cover" />
+                                            {last && <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-sm font-semibold text-white">+{extra}</span>}
+                                        </span>
+                                    );
+                                })}
+                            </Link>
+                        )}
+                    </>
+                ) : (
+                    <p className="text-sm text-gray-800">Notes and photos from tutors appear here after each session.</p>
+                )}
+                <PillLink href={route('parent.progress.index')} className="px-4 py-1 text-sm">Open Progress</PillLink>
+            </div>
+        </Card>
+    );
+}
+
+const UPCOMING_PREVIEW = 4;
 const HISTORY_PREVIEW = 8;
 
 function SessionHistory({ history }) {
@@ -350,9 +421,10 @@ function SessionHistory({ history }) {
     );
 }
 
-export default function Dashboard({ sessions = [], students = [], flashStatus }) {
+export default function Dashboard({ sessions = [], students = [], latestNote = null, flashStatus }) {
     const { auth } = usePage().props;
     const [selected, setSelected] = useState(null);
+    const [showAllUpcoming, setShowAllUpcoming] = useState(false);
 
     const firstName = (auth?.user?.name || '').split(' ')[0];
     const hour = new Date().getHours();
@@ -372,12 +444,10 @@ export default function Dashboard({ sessions = [], students = [], flashStatus })
         .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
     const history = sessions.filter((s) => !upcoming.includes(s));
     const toReview = history.filter((s) => s.status === 'completed' && !s.review);
-    const thisWeek = sessions.filter((s) => {
-        const d = toDate(s.session_date);
-        return s.status !== 'cancelled' && d >= weekStart && d < weekEnd;
-    });
+    // Only lessons still to come this week (finished ones are not counted).
+    const leftThisWeek = upcoming.filter((s) => toDate(s.session_date) < weekEnd);
     const next = upcoming[0] || null;
-    const latestNote = students[0]?.progress_notes?.[0] || null;
+    const shownUpcoming = showAllUpcoming ? upcoming : upcoming.slice(0, UPCOMING_PREVIEW);
 
     const live = sessions.filter((s) => s.status !== 'cancelled');
     const due = live
@@ -385,12 +455,17 @@ export default function Dashboard({ sessions = [], students = [], flashStatus })
         .reduce((sum, s) => sum + Number(s.rate_applied || 0), 0);
 
     const todayLabel = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-    const heroTitle = thisWeek.length > 0
-        ? studentName + ' has ' + thisWeek.length + (thisWeek.length === 1 ? ' lesson' : ' lessons') + ' this week.'
-        : 'No lessons scheduled this week.';
+    const heroTitle = leftThisWeek.length > 0
+        ? studentName + ' has ' + leftThisWeek.length + (leftThisWeek.length === 1 ? ' lesson' : ' lessons') + ' left this week.'
+        : 'No more lessons this week.';
+    const nextDay = next ? Math.round((toDate(next.session_date) - today) / 86400000) : null;
+    const nextWhen = nextDay === 0 ? 'today' : nextDay === 1 ? 'tomorrow' : 'on ' + fullDate(next?.session_date);
     const heroText = next
-        ? next.subject + ' with ' + ((next.tutor?.name ? teacherName(next.tutor.name) : 'your tutor')) + ' on ' + fullDate(next.session_date) + ', ' + fmtTime(next.start_time) + '.'
+        ? 'Next: ' + next.subject + ' with ' + (next.tutor?.name ? teacherName(next.tutor.name) : 'your tutor') + ', ' + nextWhen + ' at ' + fmtTime(next.start_time) + '.'
         : 'Book a session to get started.';
+    const childLine = students.length > 1
+        ? students.map((c) => c.student_name).join(', ')
+        : studentName + (student?.grade_level ? ' - ' + student.grade_level : '');
 
     return (
         <AuthenticatedLayout
@@ -428,71 +503,59 @@ export default function Dashboard({ sessions = [], students = [], flashStatus })
                     </div>
                 </section>
 
-                <div className="mt-6 grid gap-6 lg:grid-cols-3">
-                    <div className="space-y-6 lg:col-span-2">
-                        <Card
-                            title="Upcoming Sessions"
-                            subtitle={studentName + (student?.grade_level ? ' - ' + student.grade_level : '')}
-                            action={<PillLink href={route('parent.progress.index')}>View Progress</PillLink>}
-                        >
+                <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="min-w-0 space-y-6">
+                        <Card title="Upcoming Sessions" subtitle={childLine}>
                             {upcoming.length === 0 ? (
                                 <p className="px-6 py-5 text-sm text-gray-800">No upcoming sessions yet.</p>
                             ) : (
-                                upcoming.map((s) => <SessionRow key={s.id} session={s} onDetails={setSelected} />)
+                                shownUpcoming.map((s) => <SessionRow key={s.id} session={s} onDetails={setSelected} />)
+                            )}
+                            {upcoming.length > UPCOMING_PREVIEW && (
+                                <div className="border-t border-black/30 px-6 py-3 text-center">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAllUpcoming((v) => !v)}
+                                        className="rounded-full border-[1.5px] border-black bg-[#EAF1D1] px-4 py-1 text-sm hover:opacity-80"
+                                    >
+                                        {showAllUpcoming ? 'Show fewer' : 'Show ' + (upcoming.length - UPCOMING_PREVIEW) + ' more'}
+                                    </button>
+                                </div>
                             )}
                         </Card>
-
-                        <Card title="Recent Progress">
-                            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
-                                <p className="text-sm text-gray-800">
-                                    {latestNote ? '"' + latestNote.note + '" - ' + ((latestNote.tutor?.name ? teacherName(latestNote.tutor.name) : 'Tutor')) : 'Your tutor notes about ' + studentName + ' appear in Progress.'}
-                                </p>
-                                <PillLink href={route('parent.progress.index')}>Open Progress</PillLink>
-                            </div>
-                        </Card>
-
-                        {toReview.length > 0 && (
-                            <section className="overflow-hidden rounded-3xl border-[2px] border-[#E8A317] bg-white">
-                                <div className="border-b border-[#E8A317]/60 bg-[#FBE7A6] px-6 py-4">
-                                    <h3 className="text-2xl" style={FONT_HEAD}>
-                                        {toReview.length === 1 ? '1 session is waiting for your review' : toReview.length + ' sessions are waiting for your review'}
-                                    </h3>
-                                    <p className="text-sm text-[#6B4E00]">Tap a star to rate. Your review helps other parents and the tutor.</p>
-                                </div>
-                                <ul>{toReview.map((s) => <ReviewItem key={s.id} session={s} />)}</ul>
-                            </section>
-                        )}
 
                         {history.length > 0 && <SessionHistory history={history} />}
                     </div>
 
-                    <div className="space-y-6">
-
-                        <Card title="Billing and Payment snapshot">
-                            <div className="p-4">
-                                <div className="rounded-2xl border border-black/60 bg-white p-4">
-                                    {live.length === 0 ? (
-                                        <p className="text-sm text-gray-700">No payments yet.</p>
-                                    ) : (
-                                        <>
-                                            <Badge className={due > 0 ? 'bg-[#EAF1D1]' : 'bg-[#BFEBC4]'}>
-                                                {due > 0 ? 'Payment due' : 'Fully Paid'}
-                                            </Badge>
-                                            <div className="mt-2 flex items-center justify-between gap-3">
-                                                <div className="text-2xl" style={FONT_HEAD}>{money(due)} Balance</div>
-                                                <Link
-                                                    href={route('parent.billing.index')}
-                                                    className="rounded-full border border-black bg-[#EAF1D1] px-4 py-1 text-sm hover:opacity-80"
-                                                >
-                                                    View billing
-                                                </Link>
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
+                    {/* Sidebar: stays in view while the sessions scroll on big screens. */}
+                    <aside className="space-y-6 lg:sticky lg:top-24">
+                        <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF] p-4">
+                            <div className="rounded-2xl border border-black/60 bg-white p-4">
+                                {live.length === 0 ? (
+                                    <p className="text-sm text-gray-700">No payments yet.</p>
+                                ) : (
+                                    <>
+                                        <Badge className={due > 0 ? 'bg-[#FBE7A6] text-[#6B4E00]' : 'bg-[#BFEBC4]'}>
+                                            {due > 0 ? 'Payment due' : 'Fully paid'}
+                                        </Badge>
+                                        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                                            <div className="text-2xl" style={FONT_HEAD}>{money(due)} Balance</div>
+                                            <Link
+                                                href={route('parent.billing.index')}
+                                                className="rounded-full border border-black bg-[#EAF1D1] px-4 py-1 text-sm hover:opacity-80"
+                                            >
+                                                View billing
+                                            </Link>
+                                        </div>
+                                    </>
+                                )}
                             </div>
-                        </Card>
-                    </div>
+                        </section>
+
+                        <NoteCard note={latestNote} />
+
+                        <ReviewQueue sessions={toReview} />
+                    </aside>
                 </div>
             </div>
 
