@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Parent;
 
 use App\Http\Controllers\Controller;
+use App\Models\ProgressNote;
+use App\Models\SessionPhoto;
 use App\Models\StudentProfile;
 use App\Models\TutoringSession;
 use Illuminate\Http\Request;
@@ -40,7 +42,39 @@ class DashboardController extends Controller
         return Inertia::render('Parent/Dashboard', [
             'sessions' => $sessions,
             'students' => $students,
+            'latestNote' => $this->latestNote($students->pluck('id')->all()),
             'flashStatus' => session('status'),
         ]);
+    }
+
+    /**
+     * The newest tutor note for any of the parent's children, with up to three
+     * photo thumbnails from the same session, for the sidebar.
+     */
+    private function latestNote(array $studentIds): ?array
+    {
+        $note = ProgressNote::whereIn('student_profile_id', $studentIds)
+            ->with(['tutor:id,name', 'session:id,subject,session_date', 'studentProfile:id,student_name'])
+            ->latest()
+            ->latest('id')
+            ->first();
+
+        if (! $note) {
+            return null;
+        }
+
+        $photos = $note->session_id
+            ? SessionPhoto::where('session_id', $note->session_id)->orderBy('id')->get()
+            : collect();
+
+        return [
+            'note' => $note->note,
+            'tutor' => $note->tutor?->name,
+            'subject' => $note->session?->subject,
+            'student' => $note->studentProfile?->student_name,
+            'date' => ($note->session?->session_date ?? $note->created_at)?->toDateString(),
+            'photos' => $photos->take(3)->map(fn (SessionPhoto $photo) => $photo->url)->values(),
+            'photoCount' => $photos->count(),
+        ];
     }
 }
