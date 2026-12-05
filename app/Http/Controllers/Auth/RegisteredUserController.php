@@ -35,6 +35,9 @@ class RegisteredUserController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            'terms' => ['accepted'],
+        ], [
+            'terms.accepted' => 'Please agree to the Terms and Conditions and Privacy Notice to create an account.',
         ]);
 
         $user = User::create([
@@ -42,6 +45,9 @@ class RegisteredUserController extends Controller
             'email' => $request->email,
             'password' => Hash::make($request->password),
         ]);
+
+        // Proof of when this person agreed to the Terms and Privacy Notice.
+        $user->forceFill(['terms_accepted_at' => now()])->save();
 
         event(new Registered($user));
 

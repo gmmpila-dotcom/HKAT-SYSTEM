@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
+import TermsModal from '@/Components/TermsModal';
 
 /**
  * Happy Kid Arts and Tutorials — Register
@@ -87,7 +88,9 @@ export default function Register() {
     email: '',
     password: '',
     password_confirmation: '',
+    terms: false,
   });
+  const [termsTab, setTermsTab] = useState(null); // null (closed), 'terms' or 'privacy'
 
   const submit = (e) => {
     e.preventDefault();
@@ -158,6 +161,26 @@ export default function Register() {
             autoComplete="new-password"
           />
 
+          <div>
+            <div className="flex items-start gap-3">
+              <input
+                id="terms"
+                type="checkbox"
+                checked={data.terms}
+                onChange={(e) => setData('terms', e.target.checked)}
+                aria-describedby={errors.terms ? 'terms-error' : undefined}
+                className="mt-0.5 h-5 w-5 shrink-0 rounded border-black/70 text-[#006B6B] focus:ring-[#006B6B]"
+              />
+              <label htmlFor="terms" className="text-sm leading-relaxed">
+                I am the parent or legal guardian, I am 18 or older, and I agree to the{' '}
+                <button type="button" onClick={() => setTermsTab('terms')} className="font-semibold text-[#006B6B] underline">Terms and Conditions</button>
+                {' '}and{' '}
+                <button type="button" onClick={() => setTermsTab('privacy')} className="font-semibold text-[#006B6B] underline">Privacy Notice</button>.
+              </label>
+            </div>
+            {errors.terms && <p id="terms-error" role="alert" className="mt-1.5 text-sm text-red-600">{errors.terms}</p>}
+          </div>
+
           <div className="flex items-center justify-between pt-2">
             <Link href={route('login')} className="text-sm text-[#5fb3b3] hover:underline">
               Already registered?
@@ -173,6 +196,14 @@ export default function Register() {
           </div>
         </form>
       </div>
+
+      <TermsModal
+        show={termsTab !== null}
+        tab={termsTab || 'terms'}
+        onTab={setTermsTab}
+        onClose={() => setTermsTab(null)}
+        onAgree={() => { setData('terms', true); setTermsTab(null); }}
+      />
 
       <style>{`
         .font-display { font-family: 'Playfair Display', Georgia, serif; }
