@@ -36,6 +36,11 @@ test('a booking notifies the parent and tutor', function () {
     $response->assertRedirect();
     expect($parent->notifications()->count())->toBe(1);
     expect($tutor->notifications()->count())->toBe(1);
+
+    // Each notification links to the exact session, not just the dashboard.
+    $session = TutoringSession::firstOrFail();
+    expect($parent->notifications()->first()->data['url'])->toEndWith('/parent/dashboard?focus=session-'.$session->id);
+    expect($tutor->notifications()->first()->data['url'])->toEndWith('/tutor/dashboard?focus=session-'.$session->id);
 });
 
 test('admin payment updates notify the parent and tutor', function () {
@@ -82,4 +87,32 @@ test('users can only mark their own notifications as read', function () {
 
     $response->assertForbidden();
     expect($notification->refresh()->read_at)->toBeNull();
+});
+
+
+test('opening a notification marks it read and goes to the item it is about', function () {
+    $parent = User::factory()->create(['role' => 'parent']);
+    $parent->notify(new SessionStatusNotification('Session confirmed', 'Confirmed.', 'http://localhost:8000/parent/dashboard?focus=session-7'));
+    $notification = $parent->notifications()->firstOrFail();
+
+    // Only the path is kept, so it opens on this site even if the link was saved with another host.
+    $this->actingAs($parent)->get(route('notifications.open', $notification))
+        ->assertRedirect('/parent/dashboard?focus=session-7');
+
+    expect($notification->fresh()->read_at)->not->toBeNull();
+});
+
+test('a notification cannot be opened by someone else or send people off the site', function () {
+    $parent = User::factory()->create(['role' => 'parent']);
+    $parent->notify(new SessionStatusNotification('Odd link', 'Test.', '//evil.example.com/steal'));
+    $notification = $parent->notifications()->firstOrFail();
+
+    $this->actingAs(User::factory()->create(['role' => 'parent']))
+        ->get(route('notifications.open', $notification))
+        ->assertForbidden();
+    expect($notification->fresh()->read_at)->toBeNull();
+
+    // An outside address is cut down to its path, so it stays on this site.
+    $this->actingAs($parent)->get(route('notifications.open', $notification))
+        ->assertRedirect('/steal');
 });

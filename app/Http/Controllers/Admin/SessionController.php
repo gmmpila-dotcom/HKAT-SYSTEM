@@ -57,8 +57,8 @@ class SessionController extends Controller
                 $payment->session,
                 'Payment marked as paid',
                 'Your session payment has been marked as paid. It is ready for confirmation.',
-                route('parent.billing.index'),
-                route('tutor.dashboard'),
+                route('parent.billing.index', ['focus' => 'payment-'.$payment->id]),
+                route('tutor.dashboard', ['focus' => 'session-'.$payment->session_id]),
             );
         }, 'The payment couldn’t be marked as paid. Please try again.');
 
@@ -86,8 +86,8 @@ class SessionController extends Controller
                 $session,
                 'Session confirmed',
                 'Your tutoring session has been confirmed.',
-                route('parent.dashboard'),
-                route('tutor.dashboard'),
+                route('parent.dashboard', ['focus' => 'session-'.$session->id]),
+                route('tutor.dashboard', ['focus' => 'session-'.$session->id]),
             );
         }, 'The session couldn’t be confirmed. Please try again.');
 
@@ -113,8 +113,8 @@ class SessionController extends Controller
                 $session,
                 'Session completed',
                 'Your tutoring session has been marked as completed.',
-                route('parent.progress.index'),
-                route('tutor.dashboard'),
+                route('parent.dashboard', ['focus' => 'session-'.$session->id]),
+                route('tutor.dashboard', ['focus' => 'session-'.$session->id]),
             );
         }, 'The session couldn’t be marked as completed. Please try again.');
 
@@ -140,8 +140,8 @@ class SessionController extends Controller
                 $session,
                 'Session cancelled',
                 'Your tutoring session has been cancelled by an administrator.',
-                route('parent.dashboard'),
-                route('tutor.dashboard'),
+                route('parent.dashboard', ['focus' => 'session-'.$session->id]),
+                route('tutor.dashboard', ['focus' => 'session-'.$session->id]),
             );
         }, 'The session couldn’t be cancelled. Please try again.');
 

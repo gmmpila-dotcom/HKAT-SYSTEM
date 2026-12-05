@@ -75,6 +75,6 @@ class SessionProgressController extends Controller
     private function tell(TutoringSession $session, string $title, string $message): void
     {
         $session->load('studentProfile.parent');
-        $session->studentProfile?->parent?->notify(new SessionStatusNotification($title, $message, route('parent.dashboard')));
+        $session->studentProfile?->parent?->notify(new SessionStatusNotification($title, $message, route('parent.dashboard', ['focus' => 'session-'.$session->id])));
     }
 }

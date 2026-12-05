@@ -4,7 +4,8 @@ import SessionProgress from '@/Components/SessionProgress';
 import CancelBooking from '@/Components/CancelBooking';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useFocus } from '@/focus';
 import { formatDate } from '@/utils/formatDate';
 
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
@@ -102,7 +103,7 @@ function SessionRow({ session, onDetails }) {
     const paymentStatus = session.payment?.status || 'pending';
 
     return (
-        <div className="flex flex-wrap items-center gap-4 border-b border-black/30 px-6 py-4 last:border-b-0">
+        <div data-focus={'session-' + session.id} className="flex flex-wrap items-center gap-4 border-b border-black/30 px-6 py-4 last:border-b-0">
             <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl border-[1.5px] border-black bg-white leading-tight">
                 <span className="text-sm">{day.wd}</span>
                 <span className="text-xl">{day.day}</span>
@@ -316,7 +317,7 @@ function HistoryRow({ session }) {
     const who = session.student_profile?.student_name;
 
     return (
-        <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-black/20 px-6 py-3 last:border-b-0">
+        <li data-focus={'session-' + session.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-black/20 px-6 py-3 last:border-b-0">
             <div className="min-w-0">
                 <div className="font-semibold">{session.subject} &middot; {session.tutor?.name ? teacherName(session.tutor.name) : 'Tutor'}</div>
                 <div className="text-sm text-gray-700">{who ? who + ' \u00B7 ' : ''}{formatDate(session.session_date)} &middot; {fmtTime(session.start_time)} - {fmtTime(session.end_time)}</div>
@@ -401,6 +402,12 @@ const HISTORY_PREVIEW = 8;
 
 function SessionHistory({ history }) {
     const [showAll, setShowAll] = useState(false);
+    const focus = useFocus();
+
+    // A notification about an older session opens the full list so it can be shown.
+    useEffect(() => {
+        if (history.slice(HISTORY_PREVIEW).some((s) => 'session-' + s.id === focus)) setShowAll(true);
+    }, [focus]);
     const shown = showAll ? history : history.slice(0, HISTORY_PREVIEW);
 
     return (
@@ -425,6 +432,7 @@ export default function Dashboard({ sessions = [], students = [], latestNote = n
     const { auth } = usePage().props;
     const [selected, setSelected] = useState(null);
     const [showAllUpcoming, setShowAllUpcoming] = useState(false);
+    const focus = useFocus();
 
     const firstName = (auth?.user?.name || '').split(' ')[0];
     const hour = new Date().getHours();
@@ -448,6 +456,11 @@ export default function Dashboard({ sessions = [], students = [], latestNote = n
     const leftThisWeek = upcoming.filter((s) => toDate(s.session_date) < weekEnd);
     const next = upcoming[0] || null;
     const shownUpcoming = showAllUpcoming ? upcoming : upcoming.slice(0, UPCOMING_PREVIEW);
+
+    // A notification about a later session opens "Show more" so it can be shown.
+    useEffect(() => {
+        if (upcoming.slice(UPCOMING_PREVIEW).some((s) => 'session-' + s.id === focus)) setShowAllUpcoming(true);
+    }, [focus]);
 
     const live = sessions.filter((s) => s.status !== 'cancelled');
     const due = live

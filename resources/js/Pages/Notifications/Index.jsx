@@ -65,8 +65,8 @@ function NotificationRow({ notification }) {
                 )}
             </div>
             {data.url && (
-                <Link href={data.url} className="mt-3 inline-block text-sm font-semibold text-[#5c8e84] underline">
-                    Open related page
+                <Link href={route('notifications.open', notification.id)} className="mt-3 inline-block text-sm font-semibold text-[#5c8e84] underline">
+                    Open
                 </Link>
             )}
         </div>

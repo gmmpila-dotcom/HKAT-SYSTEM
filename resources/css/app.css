@@ -2,3 +2,19 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* The item a notification points to: a gold outline that fades after a few seconds. */
+.hkat-focus {
+    outline: 3px solid #E8A317;
+    outline-offset: -3px;
+    animation: hkat-focus-fade 4s ease-out forwards;
+}
+
+@keyframes hkat-focus-fade {
+    0%, 70% { outline-color: #E8A317; background-color: #FFF4CC; }
+    100% { outline-color: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hkat-focus { animation: none; }
+}

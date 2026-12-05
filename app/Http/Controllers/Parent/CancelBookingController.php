@@ -48,13 +48,13 @@ class CancelBookingController extends Controller
         $session->tutor?->notify(new SessionStatusNotification(
             'Booking cancelled',
             'The parent cancelled '.$what.'.',
-            route('tutor.dashboard'),
+            route('tutor.dashboard', ['focus' => 'session-'.$session->id]),
         ));
 
         User::where('role', 'admin')->get()->each(fn (User $admin) => $admin->notify(new SessionStatusNotification(
             'Booking cancelled by parent',
             $user->name.' cancelled '.$what.' before paying.',
-            route('admin.sessions.index'),
+            route('admin.sessions.index', ['focus' => 'session-'.$session->id]),
         )));
 
         return back()->with('status', 'booking-cancelled');
