@@ -51,17 +51,6 @@ const ICONS = {
 };
 
 function Icon({ name, className = 'h-6 w-6' }) {
-
-    // The log out icon sits right under the menu, so ask first.
-    const logOut = async () => {
-        const yes = await confirmAction({
-            title: 'Log out of HKAT?',
-            message: 'You will need your email and password to log in again.',
-            confirmLabel: 'Log out',
-            cancelLabel: 'Stay',
-        });
-        if (yes) router.post(route('logout'));
-    };
     return (
         <svg
             className={className}
@@ -122,6 +111,17 @@ export default function AuthenticatedLayout({ header, children }) {
     const hour = new Date().getHours();
     const greeting = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
     const headingFont = { fontFamily: "'Playfair Display', Georgia, serif" };
+
+    // The log out icon sits right under the menu, so ask first.
+    const logOut = async () => {
+        const yes = await confirmAction({
+            title: 'Log out of HKAT?',
+            message: 'You will need your email and password to log in again.',
+            confirmLabel: 'Log out',
+            cancelLabel: 'Stay',
+        });
+        if (yes) router.post(route('logout'));
+    };
 
     return (
         <div className="min-h-screen bg-white">
