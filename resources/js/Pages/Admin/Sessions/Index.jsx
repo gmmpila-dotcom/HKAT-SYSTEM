@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { confirmAction } from '@/Components/ConfirmDialog';
 import SessionProgress from '@/Components/SessionProgress';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -167,11 +168,49 @@ function PaymentLabel({ payment }) {
     return <span className={DOT + 'text-gray-700 before:bg-gray-500'}>{payment.status}</span>;
 }
 
+const peso = (n) => '\u20B1' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function hour(t) {
+    if (!t) return '';
+    const [h, m] = String(t).slice(0, 5).split(':').map(Number);
+    return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM');
+}
+
+// The facts shown in each "Are you sure?" pop-up for a session.
+function sessionDetails(session, payment) {
+    return [
+        ['Student', session.student_profile?.student_name || '-'],
+        ['Subject', session.subject || '-'],
+        ['When', formatDate(session.session_date) + ', ' + hour(session.start_time)],
+        ...(payment ? [['Amount', peso(payment.amount)]] : []),
+    ];
+}
+
 const BTN = 'rounded-full border border-gray-800 px-3 py-1 text-xs font-medium text-gray-800 transition hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50 ';
 
 function SessionActions({ payment, session }) {
     const { patch, processing } = useForm();
     const open = ['pending', 'confirmed'].includes(session.status);
+
+    const complete = async () => {
+        const yes = await confirmAction({
+            title: 'Mark this session as completed?',
+            message: 'This can\u2019t be undone. The parent will be asked to review the session.',
+            details: sessionDetails(session, null),
+            confirmLabel: 'Yes, mark completed',
+        });
+        if (yes) patch(route('admin.sessions.complete', session.id));
+    };
+
+    const markPaid = async () => {
+        const yes = await confirmAction({
+            title: 'Mark this payment as paid?',
+            message: 'Only do this after the money has been received. The parent and tutor will be notified.',
+            details: sessionDetails(session, payment),
+            confirmLabel: 'Yes, mark as paid',
+        });
+        if (yes) patch(route('admin.payments.mark-paid', payment.id));
+    };
 
     // A cancelled session that was already paid: the money goes back to the parent.
     if (session.status === 'cancelled' && payment?.status === 'paid') {
@@ -190,12 +229,12 @@ function SessionActions({ payment, session }) {
                 </button>
             )}
             {payment && payment.status === 'paid' && session.status === 'confirmed' && (
-                <button type="button" onClick={() => patch(route('admin.sessions.complete', session.id))} disabled={processing} className={BTN + 'bg-[#DCE7C3]'}>
+                <button type="button" onClick={complete} disabled={processing} className={BTN + 'bg-[#DCE7C3]'}>
                     {processing ? 'Updating...' : 'Complete Session'}
                 </button>
             )}
             {payment && payment.status !== 'paid' && (
-                <button type="button" onClick={() => patch(route('admin.payments.mark-paid', payment.id))} disabled={processing} className={BTN + 'bg-[#B8F2E6]'}>
+                <button type="button" onClick={markPaid} disabled={processing} className={BTN + 'bg-[#B8F2E6]'}>
                     {processing ? 'Updating...' : 'Mark as Paid'}
                 </button>
             )}
@@ -227,8 +266,19 @@ function RefundAction({ payment }) {
         );
     }
 
-    const save = (event) => {
+    const save = async (event) => {
         event.preventDefault();
+        if (!reference.trim()) {
+            setError('Enter the refund reference number first.');
+            return;
+        }
+        const yes = await confirmAction({
+            title: 'Record this refund?',
+            message: 'This records that the money was sent back to the parent. Check the reference first.',
+            details: [['Amount', peso(payment.amount)], ['Reference', reference.trim()]],
+            confirmLabel: 'Yes, record refund',
+        });
+        if (!yes) return;
         setBusy(true);
         setError('');
         router.patch(route('admin.payments.refund', payment.id), { reference }, {
@@ -260,10 +310,23 @@ function RefundAction({ payment }) {
 
 function CancelButton({ session, patch, processing }) {
     if (!['pending', 'confirmed'].includes(session.status)) return null;
+
+    const cancel = async () => {
+        const yes = await confirmAction({
+            title: 'Cancel this session?',
+            message: 'This can\u2019t be undone. The parent and tutor will be notified. If it was paid, a refund will be due.',
+            details: sessionDetails(session, session.payment),
+            confirmLabel: 'Yes, cancel session',
+            cancelLabel: 'Keep session',
+            danger: true,
+        });
+        if (yes) patch(route('admin.sessions.cancel', session.id));
+    };
+
     return (
         <button
             type="button"
-            onClick={() => patch(route('admin.sessions.cancel', session.id))}
+            onClick={cancel}
             disabled={processing}
             className="rounded-full border border-red-700 bg-red-100 px-3 py-1 text-xs font-medium text-red-800 transition hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
         >

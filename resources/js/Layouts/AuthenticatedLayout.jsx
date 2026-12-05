@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import NotificationBell from '@/Components/NotificationBell';
 import DatabaseErrorBanner from '@/Components/DatabaseErrorBanner';
 import WelcomeToast from '@/Components/WelcomeToast';
+import { ConfirmHost, confirmAction } from '@/Components/ConfirmDialog';
 
 const NAV = {
     parent: [
@@ -95,6 +96,17 @@ export default function AuthenticatedLayout({ header, children }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
 
+    // The log out icon sits right under the menu, so ask first.
+    const logOut = async () => {
+        const yes = await confirmAction({
+            title: 'Log out of HKAT?',
+            message: 'You will need your email and password to log in again.',
+            confirmLabel: 'Log out',
+            cancelLabel: 'Stay',
+        });
+        if (yes) router.post(route('logout'));
+    };
+
     // The top bar stays on screen. Once the page is scrolled it gets a bottom
     // line and hides the small welcome text, so it takes less space.
     // Two different limits (80 / 20) stop it from flickering at one spot.
@@ -142,15 +154,14 @@ export default function AuthenticatedLayout({ header, children }) {
                 </nav>
 
                 <div className="mt-auto px-3 pb-6">
-                    <Link
-                        method="post"
-                        href={route('logout')}
-                        as="button"
+                    <button
+                        type="button"
+                        onClick={logOut}
                         className="flex w-full items-center gap-4 whitespace-nowrap rounded-2xl px-3 py-3 text-lg text-[#1c1c1c] transition-colors hover:bg-white/40"
                     >
                         <Icon name="logout" className="h-7 w-7 shrink-0" />
                         <span className="opacity-0 transition-opacity group-hover:opacity-100">Log out</span>
-                    </Link>
+                    </button>
                 </div>
             </aside>
 
@@ -196,6 +207,7 @@ export default function AuthenticatedLayout({ header, children }) {
                 </header>
 
                 <WelcomeToast />
+                <ConfirmHost />
                 <DatabaseErrorBanner />
                 <main>{children}</main>
 
@@ -213,15 +225,14 @@ export default function AuthenticatedLayout({ header, children }) {
                             </Link>
                         );
                     })}
-                    <Link
-                        method="post"
-                        href={route('logout')}
-                        as="button"
+                    <button
+                        type="button"
+                        onClick={logOut}
                         className="flex min-w-[68px] flex-1 flex-col items-center gap-0.5 px-2 py-2 text-[11px] text-[#1c1c1c]"
                     >
                         <Icon name="logout" className="h-6 w-6" />
                         <span className="whitespace-nowrap">Log out</span>
-                    </Link>
+                    </button>
                 </nav>
             </div>
         </div>

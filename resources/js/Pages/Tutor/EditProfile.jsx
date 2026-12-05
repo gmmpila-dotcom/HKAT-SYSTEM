@@ -1,4 +1,5 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { confirmAction } from '@/Components/ConfirmDialog';
 import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -385,10 +386,14 @@ function PortfolioCard({ profile }) {
         });
     };
 
-    const remove = (index) => {
-        if (window.confirm('Remove this image from your portfolio?')) {
-            router.delete(route('tutor.portfolio.destroy', { index }), { preserveScroll: true });
-        }
+    const remove = async (index) => {
+        const yes = await confirmAction({
+            title: 'Remove this image?',
+            message: 'It will be removed from your portfolio. Parents won\u2019t see it anymore.',
+            confirmLabel: 'Yes, remove image',
+            danger: true,
+        });
+        if (yes) router.delete(route('tutor.portfolio.destroy', { index }), { preserveScroll: true });
     };
 
     return (

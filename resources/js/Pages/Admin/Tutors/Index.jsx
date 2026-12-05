@@ -1,4 +1,5 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { confirmAction } from '@/Components/ConfirmDialog';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -259,8 +260,14 @@ function EditTutorModal({ tutor, onClose }) {
         patch(route('admin.tutors.update', tutor.id), { preserveScroll: true, onSuccess: onClose });
     };
 
-    const remove = () => {
-        if (!window.confirm('Remove ' + tutor.name + ' permanently? This cannot be undone.')) return;
+    const remove = async () => {
+        const yes = await confirmAction({
+            title: 'Remove ' + tutor.name + '?',
+            message: 'Their tutor account will be removed permanently. This can\u2019t be undone.',
+            confirmLabel: 'Yes, remove tutor',
+            danger: true,
+        });
+        if (!yes) return;
         router.delete(route('admin.tutors.destroy', tutor.id), {
             preserveScroll: true,
             onSuccess: onClose,

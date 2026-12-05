@@ -1,4 +1,5 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { confirmAction } from '@/Components/ConfirmDialog';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { formatDate } from '@/utils/formatDate';
@@ -175,8 +176,13 @@ function RateCard({ rates, tutors = [], tutorRates = {} }) {
         });
     };
 
-    const reset = () => {
-        if (!window.confirm('Use the standard rates for ' + tutorName + '?')) return;
+    const reset = async () => {
+        const yes = await confirmAction({
+            title: 'Use the standard rates?',
+            message: tutorName + '\u2019s custom rates will be removed, and new bookings will use the standard rates.',
+            confirmLabel: 'Yes, use standard rates',
+        });
+        if (!yes) return;
         router.delete(route('admin.tutor-rates.destroy', tutorId), { preserveScroll: true, onSuccess: () => setEditing(false) });
     };
 
@@ -305,17 +311,35 @@ export default function Index({ payments = [], charts, totals = {}, rates, tutor
     const [invoice, setInvoice] = useState(null);
     const data = charts[range];
 
-    const cashPaid = (id) => {
-        const who = window.prompt('Who received the cash? Type owner or tutor.', 'owner');
+    const details = (p) => [
+        ['Student', p.student || '-'],
+        ['Subject', p.subject || '-'],
+        ['Tutor', p.tutor || '-'],
+        ['Amount', '\u20B1' + Number(p.amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })],
+    ];
+
+    const cashPaid = async (p) => {
+        const who = await confirmAction({
+            title: 'Record this cash payment?',
+            message: 'Only do this once the cash is in hand. Who received it?',
+            details: details(p),
+            choices: [{ label: 'Received by owner', value: 'owner' }, { label: 'Received by tutor', value: 'tutor' }],
+        });
         if (!who) return;
-        router.patch(route('admin.payments.cash', id), { received_by: who.trim().toLowerCase() }, {
+        router.patch(route('admin.payments.cash', p.id), { received_by: who }, {
             preserveScroll: true,
             onError: (e) => window.alert(Object.values(e)[0] || 'Could not record the cash payment.'),
         });
     };
 
-    const markPaid = (id) => {
-        router.patch(route('admin.payments.mark-paid', id), {}, { preserveScroll: true });
+    const markPaid = async (p) => {
+        const yes = await confirmAction({
+            title: 'Mark this payment as paid?',
+            message: 'Only do this after the money has been received. The parent and tutor will be notified.',
+            details: details(p),
+            confirmLabel: 'Yes, mark as paid',
+        });
+        if (yes) router.patch(route('admin.payments.mark-paid', p.id), {}, { preserveScroll: true });
     };
 
     return (
@@ -423,14 +447,14 @@ export default function Index({ payments = [], charts, totals = {}, rates, tutor
                                             <td className="px-6 py-4">
                                                 <div className="flex flex-wrap gap-2">
                                                     {p.status === 'pending' && (
-                                                        <button type="button" onClick={() => markPaid(p.id)} className="rounded-xl border-[1.5px] border-black bg-[#EAF1D1] px-3 py-1 hover:opacity-80">
+                                                        <button type="button" onClick={() => markPaid(p)} className="rounded-xl border-[1.5px] border-black bg-[#EAF1D1] px-3 py-1 hover:opacity-80">
                                                             Mark paid
                                                         </button>
                                                     )}
                                                     <button type="button" onClick={() => setInvoice(p)} className="rounded-xl border-[1.5px] border-black bg-white px-3 py-1 hover:opacity-80">
                                                         Generate Invoice</button>
                                                     {p.status === 'pending' && (
-                                                        <button type="button" onClick={() => cashPaid(p.id)} className="rounded-xl border-[1.5px] border-black bg-white px-3 py-1 hover:opacity-80">Cash received</button>
+                                                        <button type="button" onClick={() => cashPaid(p)} className="rounded-xl border-[1.5px] border-black bg-white px-3 py-1 hover:opacity-80">Cash received</button>
                                                     )}
                                                 </div>
                                             </td>

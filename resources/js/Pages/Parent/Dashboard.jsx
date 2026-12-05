@@ -1,4 +1,5 @@
 import { teacherName } from '@/utils/teacherName';
+import { confirmAction } from '@/Components/ConfirmDialog';
 import JoinButton from '@/Components/JoinButton';
 import SessionProgress from '@/Components/SessionProgress';
 import CancelBooking from '@/Components/CancelBooking';
@@ -246,7 +247,18 @@ function ReviewItem({ session, as: Tag = 'li' }) {
     const who = session.student_profile?.student_name;
     const tutor = session.tutor?.name ? teacherName(session.tutor.name) : 'Tutor';
 
-    const send = () => {
+    const send = async () => {
+        const yes = await confirmAction({
+            title: 'Submit your review?',
+            message: 'Reviews can\u2019t be changed after you send them.',
+            details: [
+                ['Session', session.subject + ' with ' + tutor],
+                ['Rating', '\u2605'.repeat(rating) + ' (' + rating + ' of 5)'],
+                ...(comment.trim() ? [['Comment', comment.trim().length > 60 ? comment.trim().slice(0, 57) + '\u2026' : comment.trim()]] : []),
+            ],
+            confirmLabel: 'Yes, submit review',
+        });
+        if (!yes) return;
         setBusy(true);
         setError('');
         router.post(route('parent.sessions.review', session.id), { rating, comment }, {
