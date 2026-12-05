@@ -123,7 +123,7 @@ function SessionRow({ session, onDetails }) {
                         method="post"
                         data={{ session_id: session.id }}
                         as="button"
-                        className="text-xs underline"
+                        className="-my-1 inline-flex min-h-[32px] items-center px-1 text-xs underline"
                     >
                         Message tutor
                     </Link>

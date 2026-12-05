@@ -72,7 +72,7 @@ function PasswordField({ id, label, value, onChange, error, autoComplete }) {
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? 'Hide password' : 'Show password'}
           aria-pressed={visible}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#555] hover:text-[#1c1c1c] transition-colors"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-2 text-[#555] hover:text-[#1c1c1c] transition-colors"
         >
           <EyeIcon open={visible} />
         </button>
@@ -182,7 +182,7 @@ export default function Register() {
           </div>
 
           <div className="flex items-center justify-between pt-2">
-            <Link href={route('login')} className="text-sm text-[#5fb3b3] hover:underline">
+            <Link href={route('login')} className="inline-flex min-h-[32px] items-center text-sm text-[#006B6B] hover:underline">
               Already registered?
             </Link>
 

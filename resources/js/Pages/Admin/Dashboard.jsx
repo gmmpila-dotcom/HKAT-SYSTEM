@@ -225,7 +225,7 @@ export default function Dashboard({ todaySessions = [], upcoming = [], pendingRe
                 <SectionCard
                     title={'Today\u2019s sessions' + DOT + todaySessions.length}
                     subtitle="All tutors"
-                    action={<Link href={route('admin.sessions.index')} className="text-[#006B6B] underline">All sessions</Link>}
+                    action={<Link href={route('admin.sessions.index')} className="inline-flex min-h-[36px] items-center text-[#006B6B] underline">All sessions</Link>}
                 >
                     {todaySessions.length === 0 ? (
                         <>

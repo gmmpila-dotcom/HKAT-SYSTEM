@@ -30,7 +30,7 @@ export default function Gallery({ children = [], student = null, groups = [] }) 
         <AuthenticatedLayout
             header={
                 <div>
-                    <Link href={route('parent.progress.index', student ? { student: student.id } : {})} className="text-sm text-[#006B6B] hover:underline">&larr; Back to Progress</Link>
+                    <Link href={route('parent.progress.index', student ? { student: student.id } : {})} className="inline-flex min-h-[36px] items-center text-sm text-[#006B6B] hover:underline">&larr; Back to Progress</Link>
                     <h1 className="text-2xl font-bold text-gray-900" style={FONT_HEAD}>Gallery{student ? DOT + student.name : ''}</h1>
                     <p className="text-lg text-gray-800">Photos tutors took during sessions. Only you and the tutor can see them.</p>
                 </div>

@@ -70,7 +70,7 @@ function SubjectCard({ course, studentId }) {
                         {course.photos.map((photo) => (
                             <img key={photo.id} src={photo.url} alt={photo.caption || course.subject + ' session photo'} className="h-20 w-28 rounded-xl border border-[#8FB27A] object-cover" />
                         ))}
-                        <Link href={route('parent.progress.gallery', { student: studentId })} className="font-semibold text-[#006B6B] hover:underline">
+                        <Link href={route('parent.progress.gallery', { student: studentId })} className="inline-flex min-h-[40px] items-center font-semibold text-[#006B6B] hover:underline">
                             See all {course.photoCount} {course.photoCount === 1 ? 'photo' : 'photos'}
                         </Link>
                     </div>
