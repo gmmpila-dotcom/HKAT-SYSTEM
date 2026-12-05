@@ -381,7 +381,7 @@ function BreakdownList({ payments, onTip, onPay }) {
                         const band = timed ? b.band + DOT + (b.core ? 'special subject' : 'regular subject') : '';
 
                         return (
-                            <div key={payment.id} className="border-b border-black/50 px-5 py-4 text-lg">
+                            <div key={payment.id} data-focus={'payment-' + payment.id} className="border-b border-black/50 px-5 py-4 text-lg">
                                 <div className="flex justify-between gap-4">
                                     <div>
                                         <div className="text-xl" style={FONT_HEAD}>{serviceText(payment)}</div>
@@ -547,7 +547,7 @@ export default function Index({ payments = [], onlinePaymentsEnabled = false, fl
                                     {payments.map((payment) => {
                                         const paid = payment.status === 'paid';
                                         return (
-                                            <tr key={payment.id} className="border-t border-black/30">
+                                            <tr key={payment.id} data-focus={'payment-' + payment.id} className="border-t border-black/30">
                                                 <td className="px-6 py-4">{formatDate(payment.paid_at || payment.created_at)}</td>
                                                 <td className="px-3 py-4">{serviceText(payment)}</td>
                                                 <td className="px-3 py-4">{rateApplied(payment)}</td>

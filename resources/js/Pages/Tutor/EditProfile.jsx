@@ -43,7 +43,7 @@ function saveProfile(profile, changes, options = {}) {
 
 function Panel({ title, action, children, id }) {
     return (
-        <section id={id} className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-white">
+        <section id={id} data-focus={id} className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-white">
             <div className="flex items-center justify-between gap-3 border-b border-black bg-[#B3DFDF] px-6 py-4">
                 <h3 className="text-2xl" style={FONT_HEAD}>{title}</h3>
                 {action}

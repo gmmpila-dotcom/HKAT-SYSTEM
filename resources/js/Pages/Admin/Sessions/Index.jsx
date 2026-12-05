@@ -134,7 +134,7 @@ export default function Index({ sessions, studentFilter = null, flashStatus }) {
                                             <tr><td className="px-4 py-5 text-gray-700" colSpan="8">No sessions match "{query}".</td></tr>
                                         )}
                                         {shown.map((s, i, arr) => (
-                                            <tr key={s.id} className={firstOfGroup(s, i, arr) ? 'border-t-2 border-gray-800' : ''}>
+                                            <tr key={s.id} data-focus={'session-' + s.id} className={firstOfGroup(s, i, arr) ? 'border-t-2 border-gray-800' : ''}>
                                                 <td className="px-4 py-5 text-gray-700">
                                                     {firstOfGroup(s, i, arr) ? (<><span className="font-semibold">{s.student_profile ? s.student_profile.student_name : '-'}</span><span className="block text-xs text-gray-600">{arr.filter((x) => studentKey(x) === studentKey(s)).length} session(s)</span></>) : null}
                                                 </td>

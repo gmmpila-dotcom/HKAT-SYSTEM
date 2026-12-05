@@ -41,7 +41,7 @@ class TutorAvailabilityController extends Controller
         $tutorProfile->user?->notify(new SessionStatusNotification(
             'Availability updated',
             'The studio updated your weekly availability.',
-            route('tutor.profile.edit'),
+            route('tutor.profile.edit', ['focus' => 'availability']),
         ));
 
         return back()->with('status', 'availability-saved');

@@ -42,7 +42,7 @@ class RefundController extends Controller
             $payment->session?->studentProfile?->parent?->notify(new SessionStatusNotification(
                 'Refund sent',
                 'The studio refunded your payment for the cancelled '.$payment->session->subject.' session (reference '.$validated['reference'].').',
-                route('parent.dashboard'),
+                route('parent.dashboard', ['focus' => 'session-'.$payment->session_id]),
             ));
         }, 'The refund couldn’t be recorded. Please try again.');
 

@@ -46,7 +46,7 @@ function PhotoIcon() {
 
 function SubjectCard({ course, studentId }) {
     return (
-        <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF]">
+        <section data-focus={'subject-' + course.subject} className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/25 px-6 py-4">
                 <div>
                     <h3 className="text-2xl" style={FONT_HEAD}>{course.subject}</h3>

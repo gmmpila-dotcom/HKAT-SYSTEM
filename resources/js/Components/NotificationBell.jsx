@@ -3,15 +3,6 @@ import { useState } from 'react';
 
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 
-function toPath(url) {
-    try {
-        const parsed = new URL(url, window.location.origin);
-        return parsed.pathname + parsed.search + parsed.hash;
-    } catch (error) {
-        return '/';
-    }
-}
-
 function BellIcon({ className }) {
     return (
         <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -33,18 +24,10 @@ export default function NotificationBell() {
         router.patch(route('notifications.read-all'), {}, { preserveScroll: true, preserveState: true });
     };
 
+    // The server marks it as read and sends you to the exact item it's about.
     const openItem = (item) => {
         setOpen(false);
-
-        if (item.readAt) {
-            router.visit(toPath(item.url));
-            return;
-        }
-
-        router.patch(route('notifications.read', item.id), {}, {
-            preserveScroll: true,
-            onFinish: () => router.visit(toPath(item.url)),
-        });
+        router.visit(route('notifications.open', item.id));
     };
 
     return (

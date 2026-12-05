@@ -232,13 +232,13 @@ class AutoAssignController extends Controller
         $tutor?->notify(new SessionStatusNotification(
             'New session assigned',
             'The studio assigned you a '.$session->subject.' session.',
-            route('tutor.dashboard'),
+            route('tutor.dashboard', ['focus' => 'session-'.$session->id]),
         ));
 
         $session->studentProfile?->parent?->notify(new SessionStatusNotification(
             'Tutor assigned',
             $tutor?->name.' will teach your '.$session->subject.' session.',
-            route('parent.dashboard'),
+            route('parent.dashboard', ['focus' => 'session-'.$session->id]),
         ));
 
         if ($previous !== (int) $validated['tutor_id']) {
