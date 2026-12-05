@@ -1,5 +1,6 @@
 import { teacherName } from '@/utils/teacherName';
 import { Link, router, usePage } from '@inertiajs/react';
+import { highlightFocus } from '@/focus';
 import { useEffect, useState } from 'react';
 import NotificationBell from '@/Components/NotificationBell';
 import DatabaseErrorBanner from '@/Components/DatabaseErrorBanner';
@@ -95,6 +96,17 @@ export default function AuthenticatedLayout({ header, children }) {
     const role = user.role ?? '';
     const [menuOpen, setMenuOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
+
+    // A notification link like ?focus=session-12 scrolls to that item and
+    // highlights it, on the first load and on every later visit.
+    useEffect(() => {
+        let stop = highlightFocus();
+        const off = router.on('navigate', (event) => {
+            stop();
+            stop = highlightFocus(event.detail.page.url);
+        });
+        return () => { stop(); off(); };
+    }, []);
 
     // The top bar stays on screen. Once the page is scrolled it gets a bottom
     // line and hides the small welcome text, so it takes less space.

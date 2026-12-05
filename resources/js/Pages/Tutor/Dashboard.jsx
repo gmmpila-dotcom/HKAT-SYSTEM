@@ -3,6 +3,7 @@ import WrapUpPanel from '@/Components/WrapUpPanel';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { formatDate } from '@/utils/formatDate';
 import { useEffect, useState } from 'react';
+import { useFocus } from '@/focus';
 
 const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const DOT = ' · ';
@@ -144,7 +145,7 @@ function SessionRow({ session, now, past = false, onWrapUp }) {
     const unpaid = state !== 'cancelled' && (!session.payment || session.payment.status !== 'paid');
 
     return (
-        <li className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-black/20 py-4 pl-5 pr-6 last:border-b-0" style={{ borderLeft: '6px solid ' + style.stripe }}>
+        <li data-focus={'session-' + session.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-black/20 py-4 pl-5 pr-6 last:border-b-0" style={{ borderLeft: '6px solid ' + style.stripe }}>
             <div className="w-24 shrink-0">
                 <div className="text-xl font-semibold leading-tight">{fmtTime(session.start_time)}</div>
                 <div className="text-sm text-gray-600">{past ? formatDate(session.session_date) : dayLabel(session, now)}</div>
@@ -219,6 +220,12 @@ export default function Dashboard({ upcoming = [], past = [], wrapUp = null }) {
     const firstName = (auth?.user?.name || '').split(' ')[0];
     const [now, setNow] = useState(() => Date.now());
     const [showAllPast, setShowAllPast] = useState(false);
+    const focus = useFocus();
+
+    // A notification about an older session opens the full past list.
+    useEffect(() => {
+        if (past.slice(PAST_PREVIEW).some((s) => 'session-' + s.id === focus)) setShowAllPast(true);
+    }, [focus]);
 
     // Re-check the time every 30 seconds so Join and Start appear when their window opens.
     useEffect(() => {

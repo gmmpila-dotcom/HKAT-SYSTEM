@@ -104,7 +104,7 @@ class SessionWrapUpController extends Controller
         $parent?->notify(new SessionStatusNotification(
             'New progress update',
             'Your child\'s tutor added a note'.(count($stored) > 0 ? ' and photos' : '').' for '.$session->subject.'.',
-            route('parent.progress.index'),
+            route('parent.progress.index', ['student' => $session->student_profile_id, 'focus' => 'subject-'.$session->subject]),
         ));
 
         return back()->with('status', 'wrap-up-saved');

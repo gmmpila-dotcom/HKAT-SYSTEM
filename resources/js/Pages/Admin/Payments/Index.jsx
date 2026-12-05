@@ -429,7 +429,7 @@ export default function Index({ payments = [], charts, totals = {}, rates, tutor
                                 </thead>
                                 <tbody>
                                     {payments.map((p) => (
-                                        <tr key={p.id} className="border-t border-black/30 align-top">
+                                        <tr key={p.id} data-focus={'payment-' + p.id} className="border-t border-black/30 align-top">
                                             <td className="px-6 py-4">
                                                 <div className="font-semibold">{p.student || '-'}</div>
                                                 <div className="text-xs text-gray-600">{p.invoice}</div>

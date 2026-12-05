@@ -408,12 +408,12 @@ class BookingController extends Controller
         $user->notify(new SessionStatusNotification(
             'Booking submitted',
             'Your session booking request is waiting for admin review.',
-            route('parent.dashboard'),
+            route('parent.dashboard', ['focus' => 'session-'.$session->id]),
         ));
         $tutor->notify(new SessionStatusNotification(
             'New session request',
             'A parent submitted a new tutoring session request for your review.',
-            route('tutor.dashboard'),
+            route('tutor.dashboard', ['focus' => 'session-'.$session->id]),
         ));
 
         return redirect()->route('parent.billing.index')

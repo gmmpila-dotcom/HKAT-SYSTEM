@@ -79,7 +79,7 @@ class PaymentFlowController extends Controller
             $admin->notify(new SessionStatusNotification(
                 'Cash payment requested',
                 $user->name.' will pay PHP '.number_format((float) $payment->amount, 2).' in cash. Mark it received once you have it.',
-                route('admin.payments.index'),
+                route('admin.payments.index', ['focus' => 'payment-'.$payment->id]),
             ));
         }
 

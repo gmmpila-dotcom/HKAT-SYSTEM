@@ -38,7 +38,7 @@ class CashPaymentController extends Controller
             $payment->session?->studentProfile?->parent?->notify(new SessionStatusNotification(
                 'Cash payment recorded',
                 'The studio recorded your cash payment received by the '.$validated['received_by'].'.',
-                route('parent.billing.index'),
+                route('parent.billing.index', ['focus' => 'payment-'.$payment->id]),
             ));
         }, 'The cash payment couldn’t be recorded. Please try again.');
 

@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { PRIVACY, TERMS, TERMS_UPDATED } from '@/terms';
 
 const NAV_LINKS = [
   { label: 'Find a tutor', href: '/tutors' },
@@ -8,48 +9,18 @@ const NAV_LINKS = [
   { label: 'Why Choose Us', href: '/#why-us' },
 ];
 
-const SECTIONS = [
-  {
-    title: '1. Reservation Policy',
-    items: [
-      "Full payment is required upon booking to reserve a student's slot in any class or tutorial session.",
-      'Once payment is confirmed, the selected slot will be reserved exclusively for the student.',
-    ],
-  },
-  {
-    title: '2. No-Refund Policy',
-    items: [
-      'All payments are non-refundable once the booking has been confirmed.',
-      "This policy applies because the student's slot is immediately reserved and allocated exclusively to them, preventing another student from taking the same slot.",
-    ],
-  },
-  {
-    title: '3. Rescheduling Instead of Refund',
-    items: [
-      'If a student is unable to attend their scheduled session, they may request to reschedule or rebook the session instead of requesting a refund.',
-      "Rescheduling is subject to the tutor's and/or class's available slots.",
-    ],
-  },
-  {
-    title: '4. Rescheduling Guidelines',
-    items: [
-      'Rescheduling requests must be submitted at least 24 hours before the scheduled session.',
-      'Rescheduled sessions are subject to slot availability.',
-      'Each payment allows up to one reschedule.',
-      'Requests made less than 24 hours before the session may not be eligible for rescheduling.',
-    ],
-  },
-  {
-    title: '5. No-Show Policy',
-    items: [
-      'Students who miss their scheduled session without prior notice will forfeit the session.',
-      'No-shows without prior notice are not eligible for rebooking or rescheduling.',
-    ],
-  },
-];
-
-const ACKNOWLEDGMENT =
-  'By making a payment and reserving a session, the parent/guardian acknowledges and agrees to these Terms and Conditions and confirms their understanding that payments are non-refundable but may be rescheduled subject to the guidelines above.';
+function PolicySection({ section }) {
+  return (
+    <div>
+      <h2 className="font-display font-semibold text-lg text-[#1c1c1c] mb-2">{section.title}</h2>
+      <ul className="space-y-1.5 pl-5">
+        {section.items.map((item, i) => (
+          <li key={i} className="text-[#333] leading-relaxed list-disc marker:text-[#333]">{item}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 function Logo({ className = 'h-9 w-9' }) {
   const petals = 10;
@@ -140,32 +111,18 @@ export default function TermsOfService() {
           <h1 className="font-display font-bold text-4xl tracking-wide text-[#1c1c1c]">
             TERMS OF SERVICE
           </h1>
-          <p className="mt-3 text-[#3c3c3c]">Payment and Rescheduling Policy</p>
+          <p className="mt-3 text-[#3c3c3c]">Terms and Conditions and Privacy Notice</p>
+          <p className="mt-1 text-sm text-[#555]">Last updated {TERMS_UPDATED}</p>
         </section>
 
         <section className="mx-auto max-w-4xl px-6 py-16">
           <div className="space-y-8">
-            {SECTIONS.map((section) => (
-              <div key={section.title}>
-                <h2 className="font-display font-semibold text-lg text-[#1c1c1c] mb-2">
-                  {section.title}
-                </h2>
-                <ul className="space-y-1.5 pl-5">
-                  {section.items.map((item, i) => (
-                    <li key={i} className="text-[#333] leading-relaxed list-disc marker:text-[#333]">
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+            {TERMS.map((section) => <PolicySection key={section.title} section={section} />)}
+          </div>
 
-            <div>
-              <h2 className="font-display font-semibold text-lg text-[#1c1c1c] mb-2">
-                6. Acknowledgment
-              </h2>
-              <p className="text-[#333] leading-relaxed">{ACKNOWLEDGMENT}</p>
-            </div>
+          <h2 id="privacy" className="mt-14 mb-6 font-display font-bold text-2xl text-[#1c1c1c]">Privacy Notice</h2>
+          <div className="space-y-8">
+            {PRIVACY.map((section) => <PolicySection key={section.title} section={section} />)}
           </div>
         </section>
         <footer className="bg-[#E4EDCE] pt-16">
