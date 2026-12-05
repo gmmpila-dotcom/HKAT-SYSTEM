@@ -1,5 +1,5 @@
 import { teacherName } from '@/utils/teacherName';
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import NotificationBell from '@/Components/NotificationBell';
 import DatabaseErrorBanner from '@/Components/DatabaseErrorBanner';
@@ -51,6 +51,17 @@ const ICONS = {
 };
 
 function Icon({ name, className = 'h-6 w-6' }) {
+
+    // The log out icon sits right under the menu, so ask first.
+    const logOut = async () => {
+        const yes = await confirmAction({
+            title: 'Log out of HKAT?',
+            message: 'You will need your email and password to log in again.',
+            confirmLabel: 'Log out',
+            cancelLabel: 'Stay',
+        });
+        if (yes) router.post(route('logout'));
+    };
     return (
         <svg
             className={className}
@@ -95,17 +106,6 @@ export default function AuthenticatedLayout({ header, children }) {
     const role = user.role ?? '';
     const [menuOpen, setMenuOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
-
-    // The log out icon sits right under the menu, so ask first.
-    const logOut = async () => {
-        const yes = await confirmAction({
-            title: 'Log out of HKAT?',
-            message: 'You will need your email and password to log in again.',
-            confirmLabel: 'Log out',
-            cancelLabel: 'Stay',
-        });
-        if (yes) router.post(route('logout'));
-    };
 
     // The top bar stays on screen. Once the page is scrolled it gets a bottom
     // line and hides the small welcome text, so it takes less space.
