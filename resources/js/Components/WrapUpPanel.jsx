@@ -1,4 +1,5 @@
 import Modal from '@/Components/Modal';
+import { confirmAction } from '@/Components/ConfirmDialog';
 import { router, useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -100,8 +101,14 @@ export default function WrapUpPanel({ session, onClose }) {
         });
     };
 
-    const removeSaved = (photo) => {
-        router.delete(route('tutor.session-photos.destroy', photo.id), { preserveScroll: true });
+    const removeSaved = async (photo) => {
+        const yes = await confirmAction({
+            title: 'Delete this photo?',
+            message: 'It will be deleted for good, and the parent won\u2019t see it anymore.',
+            confirmLabel: 'Yes, delete photo',
+            danger: true,
+        });
+        if (yes) router.delete(route('tutor.session-photos.destroy', photo.id), { preserveScroll: true });
     };
 
     return (

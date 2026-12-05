@@ -1,4 +1,5 @@
 import { teacherName } from '@/utils/teacherName';
+import { confirmAction } from '@/Components/ConfirmDialog';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
@@ -19,8 +20,14 @@ export default function Room({ room }) {
     const embed = url + '#userInfo.displayName=' + name + '&config.prejoinPageEnabled=false';
     const started = room.started_at ? new Date(room.started_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '-';
 
-    const end = () => {
-        if (!window.confirm('End this online class for everyone?')) return;
+    const end = async () => {
+        const yes = await confirmAction({
+            title: 'End this class for everyone?',
+            message: 'Everyone in the room will leave, and the session will be marked as finished.',
+            confirmLabel: 'Yes, end class',
+            danger: true,
+        });
+        if (!yes) return;
         router.post(route('online.end', room.id));
     };
 

@@ -1,4 +1,5 @@
 import { teacherName } from '@/utils/teacherName';
+import { confirmAction } from '@/Components/ConfirmDialog';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
@@ -84,8 +85,14 @@ function AddChild({ grades, onClose }) {
     const [busy, setBusy] = useState(false);
     const typed = Object.values(form).some((v) => v !== '');
 
-    const close = () => {
-        if (typed && !window.confirm("Discard this child's details?")) return;
+    const close = async () => {
+        if (typed && !(await confirmAction({
+            title: 'Discard these details?',
+            message: 'What you typed for this child will not be saved.',
+            confirmLabel: 'Yes, discard',
+            cancelLabel: 'Keep editing',
+            danger: true,
+        }))) return;
         onClose();
     };
 

@@ -1,4 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
+import { confirmAction } from '@/Components/ConfirmDialog';
 
 function clock(value) {
     return new Date(value).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -37,7 +38,15 @@ export default function SessionProgress({ session }) {
                 <button type="button" disabled={!canStart} title={canStart ? '' : 'Opens 15 minutes before the start time'} onClick={() => send('sessions.start')} className="rounded-full border-[1.5px] border-black bg-[#EAF1D1] px-3 py-0.5 text-xs hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40">Start session</button>
             )}
             {role === 'tutor' && !done && started && (
-                <button type="button" onClick={() => { if (window.confirm('End this session and mark it completed?')) send('sessions.finish'); }} className="rounded-full border-[1.5px] border-red-700 bg-white px-3 py-0.5 text-xs text-red-700 hover:opacity-80">End session</button>
+                <button type="button" onClick={async () => {
+                    const yes = await confirmAction({
+                        title: 'End this session?',
+                        message: 'It will be marked as completed, and the parent will be asked for a review.',
+                        confirmLabel: 'Yes, end session',
+                        danger: true,
+                    });
+                    if (yes) send('sessions.finish');
+                }} className="rounded-full border-[1.5px] border-red-700 bg-white px-3 py-0.5 text-xs text-red-700 hover:opacity-80">End session</button>
             )}
         </span>
     );

@@ -1,4 +1,5 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { confirmAction } from '@/Components/ConfirmDialog';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -9,9 +10,15 @@ function TutorBlock({ tutor }) {
     const [reference, setReference] = useState('');
     const [busy, setBusy] = useState(false);
 
-    const pay = () => {
+    const pay = async () => {
         if (!reference.trim()) { window.alert('Enter the GCash reference number first.'); return; }
-        if (!window.confirm('Record ' + peso(tutor.total_owed) + ' as paid to ' + tutor.name + '?')) return;
+        const yes = await confirmAction({
+            title: 'Record this payout?',
+            message: 'This marks the tutor\u2019s sessions as paid out. Check the GCash reference first.',
+            details: [['Tutor', tutor.name], ['Amount', peso(tutor.total_owed)], ['GCash reference', reference.trim()]],
+            confirmLabel: 'Yes, record payout',
+        });
+        if (!yes) return;
         setBusy(true);
         router.post(route('admin.payroll.pay', tutor.tutor_id), { reference }, { preserveScroll: true, onFinish: () => setBusy(false) });
     };
