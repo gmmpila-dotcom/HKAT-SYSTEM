@@ -76,7 +76,7 @@ function PasswordField({ id, label, value, onChange, error, autoComplete }) {
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? 'Hide password' : 'Show password'}
           aria-pressed={visible}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-[#555] hover:text-[#1c1c1c] transition-colors"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-2 text-[#555] hover:text-[#1c1c1c] transition-colors"
         >
           <EyeIcon open={visible} />
         </button>
@@ -156,7 +156,7 @@ export default function Login({ status, canResetPassword }) {
             </label>
 
             {canResetPassword && (
-              <Link href={route('password.request')} className="text-sm text-[#5fb3b3] hover:underline">
+              <Link href={route('password.request')} className="inline-flex min-h-[32px] items-center text-sm text-[#006B6B] hover:underline">
                 Forgot password?
               </Link>
             )}
@@ -173,7 +173,7 @@ export default function Login({ status, canResetPassword }) {
           </div>
                             <p className="pt-2 text-center text-sm">
                         Don't have an account?{' '}
-                        <Link href={route('register')} className="font-semibold text-[#5fb3b3] hover:underline">
+                        <Link href={route('register')} className="inline-flex min-h-[32px] items-center font-semibold text-[#006B6B] hover:underline">
                             Sign up
                         </Link>
                     </p>

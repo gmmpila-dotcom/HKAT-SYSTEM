@@ -58,14 +58,14 @@ function NotificationRow({ notification }) {
                         type="button"
                         onClick={() => patch(route('notifications.read', notification.id))}
                         disabled={processing}
-                        className="shrink-0 rounded-full border border-gray-800 bg-white px-3 py-1 text-xs font-medium text-gray-800 disabled:opacity-50"
+                        className="shrink-0 rounded-full border border-gray-800 bg-white px-3 py-2 text-xs font-medium text-gray-800 disabled:opacity-50"
                     >
                         Mark read
                     </button>
                 )}
             </div>
             {data.url && (
-                <Link href={route('notifications.open', notification.id)} className="mt-3 inline-block text-sm font-semibold text-[#5c8e84] underline">
+                <Link href={route('notifications.open', notification.id)} className="mt-2 inline-flex min-h-[36px] items-center text-sm font-semibold text-[#006B6B] underline">
                     Open
                 </Link>
             )}

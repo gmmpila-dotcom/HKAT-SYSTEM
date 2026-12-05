@@ -256,7 +256,7 @@ function Bubble({ m, endsGroup, name, conversationId, onOpenPhoto, onPhotoLoad }
                     <button
                         type="button"
                         onClick={() => setConfirming(true)}
-                        className="shrink-0 rounded-full px-2 py-1 text-xs text-gray-600 hover:bg-white hover:text-red-700 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                        className="shrink-0 rounded-full px-3 py-2 text-xs text-gray-600 hover:bg-white hover:text-red-700 focus:opacity-100 sm:px-2 sm:py-1 sm:opacity-0 sm:group-hover:opacity-100"
                     >
                         Unsend
                     </button>
@@ -300,14 +300,14 @@ export default function Show({ conversation, conversations = [], archivedCount =
             <Head title={'Messages with ' + name} />
 
             <div className="px-6 pb-12 pt-6 sm:px-8">
-                <div className="grid h-[75vh] min-h-[30rem] overflow-hidden rounded-3xl border-[1.5px] border-black bg-white md:grid-cols-[22rem_1fr]">
+                <div className="grid h-[75vh] min-h-[30rem] overflow-hidden rounded-3xl border-[1.5px] border-black bg-white grid-cols-[minmax(0,1fr)] md:grid-cols-[22rem_minmax(0,1fr)]">
                     <div className="hidden min-h-0 border-r border-black/20 md:block">
                         <ConversationList conversations={conversations} activeId={conversation.id} archivedCount={archivedCount} />
                     </div>
 
                     <div className="flex min-h-0 flex-col">
                         <div className="flex items-center gap-3 border-b border-black/20 px-4 py-3">
-                            <Link href={route('messages.index')} className="rounded-full px-2 text-2xl leading-none hover:bg-gray-100 md:hidden" aria-label="All messages">&lsaquo;</Link>
+                            <Link href={route('messages.index')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-3xl leading-none hover:bg-gray-100 md:hidden" aria-label="All messages">&lsaquo;</Link>
                             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#006B6B] text-sm font-bold text-white">{initials(conversation.person)}</span>
                             <div className="min-w-0 flex-1">
                                 <div className="truncate text-xl font-semibold" style={FONT_HEAD}>{name}</div>

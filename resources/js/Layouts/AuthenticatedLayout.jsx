@@ -10,16 +10,16 @@ import { ConfirmHost, confirmAction } from '@/Components/ConfirmDialog';
 const NAV = {
     parent: [
         { label: 'Dashboard', href: 'parent.dashboard', match: 'parent.dashboard', icon: 'grid' },
-        { label: 'Book a session', href: 'parent.booking.create', match: 'parent.booking.*', icon: 'calendar' },
+        { label: 'Book a session', short: 'Book', href: 'parent.booking.create', match: 'parent.booking.*', icon: 'calendar' },
         { label: 'Billing', href: 'parent.billing.index', match: 'parent.billing.*', icon: 'card' },
         { label: 'Progress', href: 'parent.progress.index', match: 'parent.progress.*', icon: 'chart' },
         { label: 'My Child', href: 'parent.children.index', match: 'parent.children.*', icon: 'child' },
     ],
     tutor: [
         { label: 'Dashboard', href: 'tutor.dashboard', match: 'tutor.dashboard', icon: 'grid' },
-        { label: 'My Schedule', href: 'tutor.schedule.index', match: 'tutor.schedule.*', icon: 'calendar' },
-        { label: 'My Students', href: 'tutor.students.index', match: 'tutor.students.*', icon: 'users' },
-        { label: 'My Profile', href: 'tutor.profile.edit', match: 'tutor.profile.*', icon: 'person' },
+        { label: 'My Schedule', short: 'Schedule', href: 'tutor.schedule.index', match: 'tutor.schedule.*', icon: 'calendar' },
+        { label: 'My Students', short: 'Students', href: 'tutor.students.index', match: 'tutor.students.*', icon: 'users' },
+        { label: 'My Profile', short: 'Profile', href: 'tutor.profile.edit', match: 'tutor.profile.*', icon: 'person' },
     ],
     admin: [
         { label: 'Dashboard', href: 'admin.dashboard', match: 'admin.dashboard', icon: 'grid' },
@@ -41,6 +41,7 @@ const ICONS = {
     calendar: (<><rect x="3" y="5" width="18" height="16" rx="2.5" /><path d="M3 10h18M8 3v4M16 3v4" /></>),
     card: (<><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19" /></>),
     chart: <path d="M5 20V12M12 20V5M19 20v-9" />,
+    more: <><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></>,
     users: (<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.4c2.2.7 3.5 2.6 3.5 5.6" /></>),
     list: <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />,
     child: (<><circle cx="9" cy="7" r="3.2" /><path d="M3 20c0-3.4 2.7-5.6 6-5.6s6 2.2 6 5.6" /><circle cx="18" cy="11" r="2.2" /><path d="M15.5 20c.2-2.4 1.2-3.8 2.5-3.8s2.3 1.4 2.5 3.8" /></>),
@@ -95,6 +96,7 @@ export default function AuthenticatedLayout({ header, children }) {
     const user = auth?.user ?? {};
     const role = user.role ?? '';
     const [menuOpen, setMenuOpen] = useState(false);
+    const [moreOpen, setMoreOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
 
     // A notification link like ?focus=session-12 scrolls to that item and
@@ -119,6 +121,18 @@ export default function AuthenticatedLayout({ header, children }) {
     }, []);
 
     const links = NAV[role] ?? NAV.default;
+
+    // Phone menu: up to 4 links, then "More" with the rest and Log out.
+    const phoneLinks = links.slice(0, 4);
+    const moreLinks = links.slice(4);
+    const moreActive = moreLinks.some((link) => route().current(link.match));
+
+    useEffect(() => {
+        if (!moreOpen) return undefined;
+        const onKey = (e) => e.key === 'Escape' && setMoreOpen(false);
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [moreOpen]);
     const firstName = (user.name ?? '').split(' ')[0];
     const hour = new Date().getHours();
     const greeting = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
@@ -178,13 +192,15 @@ export default function AuthenticatedLayout({ header, children }) {
             </aside>
 
             <div className="pb-20 md:pb-0 md:pl-[72px]">
+                {/* On phones the icons get their own row above the title, so the title has the full width.
+                    After scrolling, phones show only the icon row. */}
                 <header
                     className={
-                        'sticky top-0 z-30 flex items-center justify-between gap-3 bg-white px-4 sm:gap-4 sm:px-8 ' +
-                        (scrolled ? 'h-[72px] border-b border-black/20' : 'border-b-[1.5px] border-transparent pb-2 pt-4 sm:pt-6')
+                        'sticky top-0 z-30 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-white px-4 sm:flex-nowrap sm:gap-4 sm:px-8 ' +
+                        (scrolled ? 'border-b border-black/20 py-2 sm:h-[72px] sm:py-0' : 'border-b-[1.5px] border-transparent pb-2 pt-3 sm:pt-6')
                     }
                 >
-                    <div className={'min-w-0 flex-1 ' + (scrolled ? '[&_p]:hidden' : '')}>
+                    <div className={'order-2 w-full min-w-0 sm:order-1 sm:w-auto sm:flex-1 ' + (scrolled ? 'hidden sm:block [&_p]:hidden' : '')}>
                         {header ?? (
                             <h1 className="text-2xl font-bold text-gray-900" style={headingFont}>
                                 {greeting}{firstName ? `, ${firstName}` : ''}
@@ -192,7 +208,10 @@ export default function AuthenticatedLayout({ header, children }) {
                         )}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+                    <div className="order-1 flex w-full shrink-0 items-center gap-1 sm:order-2 sm:w-auto sm:gap-3">
+                        <Link href="/" aria-label="HKAT home" className="mr-auto md:hidden">
+                            <Logo className="h-9 w-9" />
+                        </Link>
                         <NotificationBell />
                         <Link href={route('messages.index')} aria-label="Messages" className="rounded-full p-2 text-gray-900 hover:bg-[#B3DFDF]">
                             <Icon name="mail" className="h-7 w-7" />
@@ -204,7 +223,8 @@ export default function AuthenticatedLayout({ header, children }) {
                         <div className="relative">
                             <button
                                 type="button"
-                                className="flex items-center gap-2 rounded-2xl border-[1.5px] border-black/60 bg-white px-3 py-1.5 text-left cursor-default"
+                                className="flex items-center gap-2 rounded-2xl bg-white p-1 text-left cursor-default sm:border-[1.5px] sm:border-black/60 sm:px-3 sm:py-1.5"
+                                aria-label={user.name + ', ' + role}
                             >
                                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#8FB27A] text-sm font-bold text-white">
                                     {(user.name ?? '?').charAt(0).toUpperCase()}
@@ -223,27 +243,61 @@ export default function AuthenticatedLayout({ header, children }) {
                 <DatabaseErrorBanner />
                 <main>{children}</main>
 
-                <nav className="fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t-[1.5px] border-black bg-[#B3DFDF] md:hidden">
-                    {links.map((link) => {
+                {/* Phone menu: 4 links and "More". It never scrolls sideways. */}
+                {moreOpen && (
+                    <div className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={() => setMoreOpen(false)}>
+                        <div
+                            role="dialog"
+                            aria-label="More"
+                            className="absolute inset-x-0 bottom-[64px] rounded-t-3xl border-t-[1.5px] border-black bg-white p-3 shadow-xl"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            {moreLinks.map((link) => (
+                                <Link
+                                    key={link.label}
+                                    href={route(link.href)}
+                                    onClick={() => setMoreOpen(false)}
+                                    className={'flex items-center gap-4 rounded-2xl px-4 py-3 text-lg ' + (route().current(link.match) ? 'bg-[#EAF1D1]' : 'hover:bg-gray-50')}
+                                >
+                                    <Icon name={link.icon} className="h-6 w-6 shrink-0" />
+                                    {link.label}
+                                </Link>
+                            ))}
+                            <button
+                                type="button"
+                                onClick={() => { setMoreOpen(false); logOut(); }}
+                                className="flex w-full items-center gap-4 rounded-2xl px-4 py-3 text-left text-lg text-[#B42318] hover:bg-gray-50"
+                            >
+                                <Icon name="logout" className="h-6 w-6 shrink-0" />
+                                Log out
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                <nav className="fixed inset-x-0 bottom-0 z-50 flex h-16 border-t-[1.5px] border-black bg-[#B3DFDF] md:hidden" aria-label="Main menu">
+                    {phoneLinks.map((link) => {
                         const active = route().current(link.match);
                         return (
                             <Link
                                 key={link.label}
                                 href={route(link.href)}
-                                className={'flex min-w-[68px] flex-1 flex-col items-center gap-0.5 px-2 py-2 text-[11px] text-[#1c1c1c] ' + (active ? 'bg-[#EAF1D1]' : '')}
+                                aria-current={active ? 'page' : undefined}
+                                className={'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] text-[#1c1c1c] ' + (active ? 'bg-[#EAF1D1] font-semibold' : '')}
                             >
-                                <Icon name={link.icon} className="h-6 w-6" />
-                                <span className="whitespace-nowrap">{link.label}</span>
+                                <Icon name={link.icon} className="h-6 w-6 shrink-0" />
+                                <span className="w-full truncate text-center">{link.short || link.label}</span>
                             </Link>
                         );
                     })}
                     <button
                         type="button"
-                        onClick={logOut}
-                        className="flex min-w-[68px] flex-1 flex-col items-center gap-0.5 px-2 py-2 text-[11px] text-[#1c1c1c]"
+                        onClick={() => setMoreOpen((v) => !v)}
+                        aria-expanded={moreOpen}
+                        className={'flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] text-[#1c1c1c] ' + (moreOpen || moreActive ? 'bg-[#EAF1D1] font-semibold' : '')}
                     >
-                        <Icon name="logout" className="h-6 w-6" />
-                        <span className="whitespace-nowrap">Log out</span>
+                        <Icon name="more" className="h-6 w-6 shrink-0" />
+                        <span>More</span>
                     </button>
                 </nav>
             </div>

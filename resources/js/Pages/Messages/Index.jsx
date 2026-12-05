@@ -16,7 +16,7 @@ export default function Index({ conversations = [], archivedView = false, archiv
                 {status === 'conversation-archived' && (
                     <p className="mb-4 rounded-2xl border border-black bg-[#EAF1D1] px-4 py-2">Chat archived. It comes back if a new message arrives.</p>
                 )}
-                <div className="grid h-[70vh] min-h-[28rem] overflow-hidden rounded-3xl border-[1.5px] border-black bg-white md:grid-cols-[22rem_1fr]">
+                <div className="grid h-[70vh] min-h-[28rem] overflow-hidden rounded-3xl border-[1.5px] border-black bg-white grid-cols-[minmax(0,1fr)] md:grid-cols-[22rem_minmax(0,1fr)]">
                     <div className="min-h-0 border-black/20 md:border-r">
                         <ConversationList conversations={conversations} archivedView={archivedView} archivedCount={archivedCount} />
                     </div>
