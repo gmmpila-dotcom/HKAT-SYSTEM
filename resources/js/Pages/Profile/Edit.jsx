@@ -1,21 +1,24 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import Button from '@/Components/Button';
+import Icon from '@/Components/Icon';
 import DeleteUserForm from './Partials/DeleteUserForm';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
-const INPUT = 'mt-1 block w-full rounded-2xl border border-gray-300 bg-white px-5 py-3 text-lg text-gray-900 placeholder-gray-400 focus:border-[#2AA9A9] focus:ring-[#B3DFDF]';
-const BUTTON = 'rounded-2xl bg-[#B3DFDF] px-6 py-3 text-lg text-gray-900 shadow hover:opacity-80 disabled:opacity-50';
+const INPUT = 'mt-1 block w-full rounded-2xl border border-black/40 bg-white px-4 py-3 text-base text-gray-900 placeholder-gray-400 focus:border-[#006B6B] focus:ring-[#006B6B] sm:text-lg';
 const STRENGTH_COLORS = ['#E5E5E5', '#E57373', '#F2B84B', '#9BCB6B', '#3C9D5B'];
 const STRENGTH_LABELS = ['Strength', 'Weak', 'Fair', 'Good', 'Strong'];
 
-function Card({ title, description, action, children }) {
+function Card({ title, description, icon, action, tone = 'bg-[#B3DFDF]', children }) {
     return (
-        <section className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-md">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-8 py-5">
-                <div>
-                    <h3 className="text-2xl font-semibold text-gray-900" style={FONT_HEAD}>{title}</h3>
-                    {description && <p className="text-gray-500">{description}</p>}
+        <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-white">
+            <div className={'flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-black px-5 py-4 sm:px-8 ' + tone}>
+                <div className="flex min-w-0 items-start gap-3">
+                    {icon && <Icon name={icon} className="mt-1 h-5 w-5 shrink-0 text-[#006B6B]" />}
+                    <div className="min-w-0">
+                        <h2 className="font-display text-xl font-semibold text-gray-900 sm:text-2xl">{title}</h2>
+                        {description && <p className="text-sm text-gray-700">{description}</p>}
+                    </div>
                 </div>
                 {action}
             </div>
@@ -28,22 +31,13 @@ function FieldError({ message }) {
     return message ? <p className="mt-1 text-sm text-red-700">{message}</p> : null;
 }
 
-function EyeIcon({ open }) {
-    return (
-        <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-            <circle cx="12" cy="12" r="3" />
-            {!open && <path d="M4 4l16 16" />}
-        </svg>
-    );
-}
 
 function PasswordField({ id, label, value, onChange, placeholder, error, autoComplete }) {
     const [shown, setShown] = useState(false);
 
     return (
         <div>
-            <label htmlFor={id} className="block text-lg text-gray-800">{label}</label>
+            <label htmlFor={id} className="block font-medium text-gray-800">{label}</label>
             <div className="relative">
                 <input
                     id={id}
@@ -60,7 +54,7 @@ function PasswordField({ id, label, value, onChange, placeholder, error, autoCom
                     aria-label={shown ? 'Hide password' : 'Show password'}
                     className="absolute inset-y-0 right-0 flex items-center px-4 text-gray-500 hover:text-gray-800"
                 >
-                    <EyeIcon open={shown} />
+                    <Icon name={shown ? 'eyeOff' : 'eye'} className="h-6 w-6" />
                 </button>
             </div>
             <FieldError message={error} />
@@ -89,15 +83,15 @@ function Strength({ password }) {
                         />
                     ))}
                 </div>
-                <span className="w-20 text-right text-gray-500">{STRENGTH_LABELS[score]}</span>
+                <span className="w-20 text-right text-sm text-gray-600">{STRENGTH_LABELS[score]}</span>
             </div>
-            <ul className="mt-3 flex flex-wrap gap-x-10 gap-y-2 text-lg text-gray-600">
+            <ul className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-gray-700">
                 {checks.map((check) => (
                     <li key={check.label} className="flex items-center gap-2">
-                        <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10" fill={check.ok ? '#CDEBC8' : '#E5E5E5'} />
-                            <path d="M7.5 12.5l3 3 6-6.5" stroke={check.ok ? '#2E7D32' : '#9A9A9A'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <span className={'flex h-6 w-6 items-center justify-center rounded-full ' + (check.ok ? 'bg-[#CDEBC8] text-[#2E7D32]' : 'bg-[#E5E5E5] text-[#9A9A9A]')}>
+                            <Icon name="check" className="h-4 w-4" strokeWidth={2.4} />
+                        </span>
+                        <span className="sr-only">{check.ok ? 'Done: ' : 'Not yet: '}</span>
                         {check.label}
                     </li>
                 ))}
@@ -119,30 +113,20 @@ function ProfileCard({ mustVerifyEmail, status }) {
     };
 
     return (
-        <Card
-            title="Profile info"
-            action={
-                <span className="flex items-center gap-4">
-                    {recentlySuccessful && <span className="text-gray-600">Saved.</span>}
-                    <button type="submit" form="profile-form" disabled={processing} className={BUTTON}>
-                        {processing ? 'Saving...' : 'Save changes'}
-                    </button>
-                </span>
-            }
-        >
-            <form id="profile-form" onSubmit={submit} className="grid gap-6 px-8 py-6 md:grid-cols-2">
+        <Card title="Profile info" description="Your name and how the studio can reach you" icon="person">
+            <form id="profile-form" onSubmit={submit} className="grid grid-cols-1 gap-5 px-5 py-6 sm:px-8 md:grid-cols-2">
                 <div>
-                    <label htmlFor="name" className="block text-lg text-gray-800">Full name</label>
+                    <label htmlFor="name" className="block font-medium text-gray-800">Full name</label>
                     <input id="name" type="text" required autoComplete="name" className={INPUT} value={data.name} onChange={(e) => setData('name', e.target.value)} />
                     <FieldError message={errors.name} />
                 </div>
                 <div>
-                    <label htmlFor="email" className="block text-lg text-gray-800">Email address</label>
+                    <label htmlFor="email" className="block font-medium text-gray-800">Email address</label>
                     <input id="email" type="email" required autoComplete="username" className={INPUT} value={data.email} onChange={(e) => setData('email', e.target.value)} />
                     <FieldError message={errors.email} />
                 </div>
                 <div>
-                    <label htmlFor="phone" className="block text-lg text-gray-800">Mobile number</label>
+                    <label htmlFor="phone" className="block font-medium text-gray-800">Mobile number</label>
                     <input id="phone" type="tel" autoComplete="tel" placeholder="+63 917 000 0000" className={INPUT} value={data.phone} onChange={(e) => setData('phone', e.target.value)} />
                     <FieldError message={errors.phone} />
                 </div>
@@ -159,6 +143,14 @@ function ProfileCard({ mustVerifyEmail, status }) {
                         )}
                     </div>
                 )}
+                <div className="flex flex-wrap items-center gap-4 md:col-span-2">
+                    <Button type="submit" busy={processing} busyLabel="Saving...">Save changes</Button>
+                    {recentlySuccessful && (
+                        <span className="inline-flex items-center gap-1.5 text-[#006B6B]" role="status">
+                            <Icon name="checkCircle" className="h-5 w-5" /> Saved
+                        </span>
+                    )}
+                </div>
             </form>
         </Card>
     );
@@ -184,8 +176,8 @@ function PasswordCard() {
     };
 
     return (
-        <Card title="Change password" description="Same form used by the emailed reset link, with your current password added.">
-            <form onSubmit={submit} className="space-y-6 px-8 py-6">
+        <Card title="Change password" description="Enter your current password, then choose a new one." icon="lock">
+            <form onSubmit={submit} className="space-y-5 px-5 py-6 sm:px-8">
                 <PasswordField
                     id="current_password"
                     label="Current password"
@@ -214,11 +206,13 @@ function PasswordCard() {
                     onChange={(e) => setData('password_confirmation', e.target.value)}
                     error={errors.password_confirmation}
                 />
-                <div className="flex items-center gap-4">
-                    <button type="submit" disabled={processing} className={BUTTON}>
-                        {processing ? 'Saving...' : 'Save new password'}
-                    </button>
-                    {recentlySuccessful && <span className="text-gray-600">Password updated.</span>}
+                <div className="flex flex-wrap items-center gap-4">
+                    <Button type="submit" busy={processing} busyLabel="Saving...">Save new password</Button>
+                    {recentlySuccessful && (
+                        <span className="inline-flex items-center gap-1.5 text-[#006B6B]" role="status">
+                            <Icon name="checkCircle" className="h-5 w-5" /> Password updated
+                        </span>
+                    )}
                 </div>
             </form>
         </Card>
@@ -228,18 +222,19 @@ function PasswordCard() {
 export default function Edit({ mustVerifyEmail, status }) {
     return (
         <AuthenticatedLayout
-            header={<h1 className="text-3xl font-bold text-gray-900" style={FONT_HEAD}>Settings</h1>}
+            header={
+                <div>
+                    <h1 className="font-display text-2xl font-bold text-gray-900">Account settings</h1>
+                    <p className="text-gray-700">Your details, password and account</p>
+                </div>
+            }
         >
-            <Head title="Settings" />
+            <Head title="Account settings" />
 
-            <div className="mx-auto max-w-5xl space-y-6 px-6 pb-12 pt-6 sm:px-8">
+            <div className="mx-auto max-w-5xl space-y-6 px-4 pb-12 pt-4 sm:px-6 lg:px-8">
                 <ProfileCard mustVerifyEmail={mustVerifyEmail} status={status} />
                 <PasswordCard />
-                <Card title="Delete account">
-                    <div className="px-8 py-6">
-                        <DeleteUserForm className="max-w-xl" />
-                    </div>
-                </Card>
+                <DeleteUserForm />
             </div>
         </AuthenticatedLayout>
     );

@@ -11,19 +11,30 @@ use Inertia\Response;
 
 class NotificationController extends Controller
 {
+    private const PER_PAGE = 20;
+
     public function index(Request $request): Response
     {
-        $notifications = $request->user()->notifications()->latest()->get()->map(function (DatabaseNotification $notification) {
-            return [
-                'id' => $notification->id,
-                'data' => $notification->data,
-                'read_at' => $notification->read_at,
-                'created_at' => $notification->created_at,
-            ];
-        });
+        $page = $request->user()->notifications()->latest()->paginate(self::PER_PAGE)->withQueryString();
 
         return Inertia::render('Notifications/Index', [
-            'notifications' => $notifications,
+            'notifications' => collect($page->items())->map(fn (DatabaseNotification $notification) => [
+                'id' => $notification->id,
+                'data' => $notification->data,
+                'read_at' => $notification->read_at?->toIso8601String(),
+                'created_at' => $notification->created_at?->toIso8601String(),
+                'ago' => $notification->created_at?->diffForHumans(),
+            ])->values(),
+            'pagination' => [
+                'page' => $page->currentPage(),
+                'lastPage' => $page->lastPage(),
+                'total' => $page->total(),
+                'from' => $page->firstItem(),
+                'to' => $page->lastItem(),
+                'prev' => $page->previousPageUrl(),
+                'next' => $page->nextPageUrl(),
+            ],
+            'unreadCount' => $request->user()->unreadNotifications()->count(),
         ]);
     }
 

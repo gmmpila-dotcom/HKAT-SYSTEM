@@ -2,7 +2,9 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <meta name="description" content="Happy Kid Arts and Tutorials: art lessons and academic tutoring for kids, online or face-to-face.">
+        <meta name="theme-color" content="#A9D9D3">
 
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
 

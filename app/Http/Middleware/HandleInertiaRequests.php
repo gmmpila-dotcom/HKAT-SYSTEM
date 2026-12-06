@@ -35,6 +35,10 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             // One-time notice after signing up or logging in; the layout shows it as a toast.
             'welcome' => fn () => $request->session()->get('welcome'),
+            // One-time "saved / cancelled / paid" notice after an action; shown as a toast.
+            'flash' => fn () => [
+                'status' => $request->session()->get('status'),
+            ],
             'auth' => [
                 'user' => $user,
                 'notifications' => $user ? [

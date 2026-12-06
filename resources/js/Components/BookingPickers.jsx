@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import Icon from '@/Components/Icon';
 
 // HKAT-styled date and time pickers for Book a session.
 // The browser's own date and time popups can't be restyled, so these
 // open a small panel under the field instead.
 
-const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
-const TEAL = '#006B6B';
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -42,14 +41,6 @@ function useDismiss(open, setOpen, ref) {
     }, [open]);
 }
 
-function CheckIcon() {
-    return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={TEAL} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" />
-        </svg>
-    );
-}
-
 function FieldButton({ id, filled, highlight, open, onClick, label, placeholder, icon }) {
     const look = filled
         ? 'border-black bg-[#EAF1D1]'
@@ -67,7 +58,7 @@ function FieldButton({ id, filled, highlight, open, onClick, label, placeholder,
             className={'mt-1 flex w-full items-center justify-between rounded-2xl border-[1.5px] px-4 py-3 text-left text-base focus:outline-none focus-visible:ring-4 focus-visible:ring-[#006B6B]/30 ' + look}
         >
             <span className={filled ? '' : 'text-gray-600'}>{filled ? label : placeholder}</span>
-            {filled ? <CheckIcon /> : icon}
+            {filled ? <Icon name="checkCircle" className="h-5 w-5 text-[#006B6B]" strokeWidth={2} /> : icon}
         </button>
     );
 }
@@ -100,18 +91,18 @@ export function DatePickerField({ id, value, min, onChange, highlight = false })
                 onClick={() => setOpen(!open)}
                 label={value ? longDate(value) : ''}
                 placeholder="Pick a date"
-                icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16" /></svg>}
+                icon={<Icon name="calendar" className="h-5 w-5 text-[#006B6B]" />}
             />
 
             {open && (
-                <div role="dialog" aria-label="Choose a date" className="mt-2 max-w-sm rounded-2xl border border-[#8FB27A] bg-white p-3">
+                <div role="dialog" aria-label="Choose a date" className="mt-2 w-full max-w-sm rounded-2xl border border-[#8FB27A] bg-white p-2 sm:p-3">
                     <div className="flex items-center justify-between pb-2">
                         <button type="button" onClick={() => move(-1)} disabled={atFirstMonth} aria-label="Previous month" className="rounded-full p-1.5 text-[#006B6B] hover:bg-[#EAF1D1] disabled:cursor-not-allowed disabled:opacity-30">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+                            <Icon name="chevronRight" className="h-5 w-5 rotate-180" strokeWidth={2} />
                         </button>
-                        <span className="text-lg" style={FONT_HEAD}>{month}</span>
+                        <span className="font-display text-lg">{month}</span>
                         <button type="button" onClick={() => move(1)} aria-label="Next month" className="rounded-full p-1.5 text-[#006B6B] hover:bg-[#EAF1D1]">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                            <Icon name="chevronRight" className="h-5 w-5" strokeWidth={2} />
                         </button>
                     </div>
                     <div className="grid grid-cols-7 gap-1 text-center text-sm">
@@ -137,7 +128,7 @@ export function DatePickerField({ id, value, min, onChange, highlight = false })
                                     aria-label={longDate(iso)}
                                     aria-pressed={picked ? 'true' : 'false'}
                                     onClick={() => { onChange(iso); setOpen(false); }}
-                                    className={'mx-auto flex h-9 w-9 items-center justify-center rounded-full ' + look}
+                                    className={'mx-auto flex aspect-square w-full max-w-[2.5rem] items-center justify-center rounded-full ' + look}
                                 >
                                     {day}
                                 </button>
@@ -183,7 +174,7 @@ export function TimePickerField({ id, value, choices, hours, onChange }) {
                 onClick={() => setOpen(!open)}
                 label={fmtTime(value)}
                 placeholder="Pick a time"
-                icon={<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>}
+                icon={<Icon name="clock" className="h-5 w-5 text-[#006B6B]" />}
             />
 
             {open && (

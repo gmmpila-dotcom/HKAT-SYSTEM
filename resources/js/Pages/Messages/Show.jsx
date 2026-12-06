@@ -1,10 +1,26 @@
-import ConversationList, { displayName, initials } from '@/Components/ConversationList';
+import ConversationList, { displayName } from '@/Components/ConversationList';
+import Button from '@/Components/Button';
+import Icon from '@/Components/Icon';
+import { confirmAction } from '@/Components/ConfirmDialog';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { fmtTime, initials } from '@/utils/format';
 import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
-const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const DOT = ' · ';
+// Errors the layout already shows as a toast.
+const GLOBAL_ERRORS = ['session', 'payment', 'database'];
+
+function pageError(errors, fallback) {
+    const key = Object.keys(errors || {}).find((k) => !GLOBAL_ERRORS.includes(k));
+    if (key) return errors[key];
+    return Object.keys(errors || {}).length ? '' : fallback;
+}
+
+// A mouse and keyboard: Enter sends. On touch screens Enter makes a new line and the Send button sends.
+function hasKeyboard() {
+    return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)').matches);
+}
 const MAX = 2000;
 const GROUP_GAP_MS = 5 * 60 * 1000; // messages within 5 minutes from the same person are grouped
 
@@ -27,7 +43,7 @@ async function shrink(file) {
 }
 
 function time(value) {
-    return new Date(value).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    return new Date(value).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
 }
 
 function dayLabel(value) {
@@ -48,10 +64,7 @@ function sessionLine(session) {
         const [y, m, d] = session.date.split('-').map(Number);
         parts.push(new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }));
     }
-    if (session.start) {
-        const [h, min] = session.start.split(':').map(Number);
-        parts.push((h % 12 === 0 ? 12 : h % 12) + ':' + String(min).padStart(2, '0') + ' ' + (h >= 12 ? 'PM' : 'AM'));
-    }
+    if (session.start) parts.push(fmtTime(session.start));
     return parts.filter(Boolean).join(DOT);
 }
 
@@ -80,6 +93,7 @@ function Composer({ conversationId }) {
     const [preview, setPreview] = useState(null);
     const box = useRef(null);
     const picker = useRef(null);
+    const [enterSends] = useState(hasKeyboard);
 
     // The box grows with the text, up to about 6 lines.
     useEffect(() => {
@@ -127,10 +141,10 @@ function Composer({ conversationId }) {
                         <button
                             type="button"
                             onClick={removePhoto}
-                            className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-black bg-white text-sm leading-none hover:bg-gray-100"
+                            className="absolute -right-3 -top-3 flex h-8 w-8 items-center justify-center rounded-full border border-black bg-white hover:bg-gray-100"
                             aria-label="Remove photo"
                         >
-                            &times;
+                            <Icon name="close" className="h-4 w-4" strokeWidth={2.2} />
                         </button>
                     </div>
                     <span className="pt-1 text-xs text-gray-600">Add a caption if you like, then press Send.</span>
@@ -145,11 +159,7 @@ function Composer({ conversationId }) {
                     aria-label="Add a photo"
                     title="Add a photo"
                 >
-                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <rect x="3" y="5" width="18" height="14" rx="2" />
-                        <circle cx="9" cy="10" r="1.5" />
-                        <path d="M21 16l-5-5-8 8" />
-                    </svg>
+                    <Icon name="image" className="h-5 w-5" strokeWidth={2} />
                 </button>
                 <label className="min-w-0 flex-1">
                     <span className="sr-only">Message</span>
@@ -160,8 +170,8 @@ function Composer({ conversationId }) {
                         value={data.body}
                         onChange={(e) => setData('body', e.target.value)}
                         onKeyDown={(e) => {
-                            // Enter sends; Shift + Enter makes a new line.
-                            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                            // With a keyboard: Enter sends, Shift + Enter makes a new line.
+                            if (enterSends && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                                 e.preventDefault();
                                 send();
                             }
@@ -173,13 +183,17 @@ function Composer({ conversationId }) {
                 <button
                     type="submit"
                     disabled={!canSend}
-                    className="rounded-full bg-[#006B6B] px-5 py-2.5 font-semibold text-white hover:bg-[#005555] disabled:cursor-not-allowed disabled:opacity-40"
+                    aria-label="Send"
+                    className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#006B6B] px-4 font-semibold text-white hover:bg-[#005555] disabled:cursor-not-allowed disabled:opacity-40 sm:px-5"
                 >
-                    {processing ? 'Sending...' : 'Send'}
+                    {processing
+                        ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true" />
+                        : <Icon name="send" className="h-5 w-5" strokeWidth={2} />}
+                    <span className="hidden sm:inline">{processing ? 'Sending...' : 'Send'}</span>
                 </button>
             </div>
-            <div className="mt-1 flex justify-between px-2 text-xs text-gray-600">
-                <span>Enter to send, Shift + Enter for a new line</span>
+            <div className="mt-1 flex justify-between gap-3 px-2 text-xs text-gray-600">
+                <span>{enterSends ? 'Enter to send, Shift + Enter for a new line' : 'Tap Send to send your message'}</span>
                 {left <= 200 && <span className={left <= 20 ? 'font-semibold text-red-700' : ''}>{left} characters left</span>}
             </div>
             {errors.body && <p className="px-2 text-sm text-red-700">{errors.body}</p>}
@@ -199,73 +213,86 @@ function PhotoViewer({ src, onClose }) {
     return (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 p-4" onClick={onClose} role="dialog" aria-modal="true" aria-label="Photo">
             <img src={src} alt="Chat photo" className="max-h-[80vh] max-w-full rounded-xl" onClick={(e) => e.stopPropagation()} />
-            <div className="mt-4 flex gap-3" onClick={(e) => e.stopPropagation()}>
-                <a href={src + '?download=1'} className="rounded-full bg-white px-5 py-2 font-semibold text-[#006B6B] hover:bg-[#EAF1D1]">Download</a>
-                <button type="button" onClick={onClose} className="rounded-full border border-white px-5 py-2 font-semibold text-white hover:bg-white/10">Close</button>
+            <div className="mt-4 flex flex-wrap justify-center gap-3" onClick={(e) => e.stopPropagation()}>
+                <a href={src + '?download=1'} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2 font-semibold text-[#006B6B] hover:bg-[#EAF1D1]">
+                    <Icon name="download" className="h-4 w-4" strokeWidth={2} /> Download
+                </a>
+                <button type="button" onClick={onClose} className="inline-flex items-center gap-2 rounded-full border border-white px-5 py-2 font-semibold text-white hover:bg-white/10">
+                    <Icon name="close" className="h-4 w-4" strokeWidth={2} /> Close
+                </button>
             </div>
         </div>
     );
 }
 
 function Bubble({ m, endsGroup, name, conversationId, onOpenPhoto, onPhotoLoad }) {
-    const [confirming, setConfirming] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
 
     if (m.unsent) {
         return (
-            <div className="max-w-[75%] rounded-2xl border border-dashed border-black/30 px-4 py-2 text-sm italic text-gray-600 sm:max-w-[65%]">
+            <div className="max-w-[80%] rounded-2xl border border-dashed border-black/30 px-4 py-2 text-sm italic text-gray-600 sm:max-w-[65%]">
                 {m.mine ? 'You unsent a message' : name + ' unsent a message'}
             </div>
         );
     }
 
-    const unsend = () => {
+    const unsend = async () => {
+        const yes = await confirmAction({
+            title: 'Unsend this message?',
+            message: 'It will be removed for both of you. This can’t be undone.',
+            confirmLabel: 'Yes, unsend',
+            danger: true,
+        });
+        if (!yes) return;
         setBusy(true);
+        setError('');
         router.patch(route('messages.unsend', [conversationId, m.id]), {}, {
             preserveScroll: true,
-            onFinish: () => { setBusy(false); setConfirming(false); },
+            onError: (errors) => setError(pageError(errors, 'Could not unsend. Please try again.')),
+            onFinish: () => setBusy(false),
         });
     };
 
     const corner = endsGroup ? (m.mine ? ' rounded-br-md' : ' rounded-bl-md') : '';
 
     return (
-        <div className={'group flex max-w-[75%] items-center gap-2 sm:max-w-[65%] ' + (m.mine ? 'flex-row-reverse' : '')}>
-            <div
-                className={
-                    'min-w-0 overflow-hidden whitespace-pre-wrap break-words rounded-2xl ' +
-                    (m.mine ? 'bg-[#006B6B] text-white' : 'border border-black/15 bg-white text-gray-900') +
-                    corner
-                }
-            >
-                {m.photo && (
-                    <button type="button" onClick={() => onOpenPhoto(m.photo)} className="block" aria-label="Open photo">
-                        <img src={m.photo} alt="Photo" onLoad={onPhotoLoad} className="max-h-64 w-full max-w-xs object-cover" />
-                    </button>
-                )}
-                {m.body && <div className="px-4 py-2">{m.body}</div>}
-            </div>
-            {m.mine && (
-                confirming ? (
-                    <span className="flex shrink-0 items-center gap-1 text-xs">
-                        <span className="text-gray-700">Unsend?</span>
-                        <button type="button" disabled={busy} onClick={unsend} className="rounded-full bg-red-700 px-2 py-1 font-semibold text-white hover:bg-red-800 disabled:opacity-50">Yes</button>
-                        <button type="button" onClick={() => setConfirming(false)} className="rounded-full border border-black/30 bg-white px-2 py-1 hover:bg-gray-50">No</button>
-                    </span>
-                ) : (
+        <>
+            <div className={'group flex max-w-[85%] items-center gap-1 sm:max-w-[65%] ' + (m.mine ? 'flex-row-reverse' : '')}>
+                <div
+                    className={
+                        'min-w-0 overflow-hidden whitespace-pre-wrap break-words rounded-2xl ' +
+                        (m.mine ? 'bg-[#006B6B] text-white' : 'border border-black/15 bg-white text-gray-900') +
+                        corner + (busy ? ' opacity-60' : '')
+                    }
+                >
+                    {m.photo && (
+                        <button type="button" onClick={() => onOpenPhoto(m.photo)} className="block" aria-label="Open photo">
+                            <img src={m.photo} alt="Photo" onLoad={onPhotoLoad} className="max-h-64 w-full max-w-xs object-cover" />
+                        </button>
+                    )}
+                    {m.body && <div className="px-4 py-2">{m.body}</div>}
+                </div>
+                {m.mine && (
+                    // Always visible on touch screens; shown on hover where there is a mouse.
                     <button
                         type="button"
-                        onClick={() => setConfirming(true)}
-                        className="shrink-0 rounded-full px-3 py-2 text-xs text-gray-600 hover:bg-white hover:text-red-700 focus:opacity-100 sm:px-2 sm:py-1 sm:opacity-0 sm:group-hover:opacity-100"
+                        onClick={unsend}
+                        disabled={busy}
+                        aria-label="Unsend message"
+                        title="Unsend"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-500 hover:bg-white hover:text-red-700 focus:opacity-100 disabled:opacity-60 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
                     >
-                        Unsend
+                        {busy
+                            ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+                            : <Icon name="trash" className="h-4 w-4" />}
                     </button>
-                )
-            )}
-        </div>
+                )}
+            </div>
+            {error && <p className="mt-1 px-1 text-xs text-red-700" role="alert">{error}</p>}
+        </>
     );
 }
-
 export default function Show({ conversation, conversations = [], archivedCount = 0 }) {
     const scroller = useRef(null);
     const [viewing, setViewing] = useState(null);
@@ -293,30 +320,51 @@ export default function Show({ conversation, conversations = [], archivedCount =
         atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     };
 
-    const toggleArchive = () => router.patch(route('messages.archive', conversation.id), { archived: !conversation.archived });
+    const [archiving, setArchiving] = useState(false);
+    const [archiveError, setArchiveError] = useState('');
+    const toggleArchive = () => {
+        setArchiving(true);
+        setArchiveError('');
+        router.patch(route('messages.archive', conversation.id), { archived: !conversation.archived }, {
+            preserveScroll: true,
+            onError: (errors) => setArchiveError(pageError(errors, 'Could not update this chat. Please try again.')),
+            onFinish: () => setArchiving(false),
+        });
+    };
 
     return (
-        <AuthenticatedLayout header={<h1 className="text-2xl font-bold text-gray-900" style={FONT_HEAD}>Messages</h1>}>
+        <AuthenticatedLayout header={<h1 className="font-display text-2xl font-bold text-gray-900">Messages</h1>}>
             <Head title={'Messages with ' + name} />
 
-            <div className="px-6 pb-12 pt-6 sm:px-8">
-                <div className="grid h-[75vh] min-h-[30rem] overflow-hidden rounded-3xl border-[1.5px] border-black bg-white grid-cols-[minmax(0,1fr)] md:grid-cols-[22rem_minmax(0,1fr)]">
+            <div className="px-4 pb-6 pt-2 sm:px-6 sm:pb-12 sm:pt-4 lg:px-8">
+                <div className="grid h-[calc(100dvh-13rem)] min-h-[24rem] overflow-hidden rounded-3xl border-[1.5px] border-black bg-white sm:h-[75vh] sm:min-h-[30rem] grid-cols-[minmax(0,1fr)] md:grid-cols-[22rem_minmax(0,1fr)]">
                     <div className="hidden min-h-0 border-r border-black/20 md:block">
                         <ConversationList conversations={conversations} activeId={conversation.id} archivedCount={archivedCount} />
                     </div>
 
                     <div className="flex min-h-0 flex-col">
                         <div className="flex items-center gap-3 border-b border-black/20 px-4 py-3">
-                            <Link href={route('messages.index')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-3xl leading-none hover:bg-gray-100 md:hidden" aria-label="All messages">&lsaquo;</Link>
+                            <Link href={route('messages.index')} className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-gray-100 md:hidden" aria-label="All messages">
+                                <Icon name="arrowLeft" className="h-5 w-5" strokeWidth={2} />
+                            </Link>
                             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#006B6B] text-sm font-bold text-white">{initials(conversation.person)}</span>
                             <div className="min-w-0 flex-1">
-                                <div className="truncate text-xl font-semibold" style={FONT_HEAD}>{name}</div>
+                                <div className="truncate font-display text-lg font-semibold sm:text-xl">{name}</div>
                                 <div className="truncate text-sm text-gray-700">{sessionLine(conversation.session)}</div>
                             </div>
-                            <button type="button" onClick={toggleArchive} className="shrink-0 rounded-full border border-black bg-white px-3 py-1.5 text-sm hover:bg-gray-50">
+                            <Button
+                                size="sm"
+                                variant="secondary"
+                                icon={conversation.archived ? 'refresh' : 'layers'}
+                                onClick={toggleArchive}
+                                busy={archiving}
+                                busyLabel={conversation.archived ? 'Restoring...' : 'Archiving...'}
+                                className="shrink-0"
+                            >
                                 {conversation.archived ? 'Unarchive' : 'Archive'}
-                            </button>
+                            </Button>
                         </div>
+                        {archiveError && <p className="border-b border-black/10 bg-red-50 px-4 py-2 text-sm text-red-800" role="alert">{archiveError}</p>}
 
                         {conversation.archived && (
                             <p className="border-b border-black/10 bg-[#FFF8DC] px-4 py-2 text-sm">This chat is archived. It comes back to your list if a new message arrives.</p>

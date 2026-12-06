@@ -45,17 +45,64 @@ test('admin reports aggregate session and payment data', function () {
     $admin = User::factory()->create(['role' => 'admin']);
     $parent = User::factory()->create(['role' => 'parent']);
     $tutor = User::factory()->create(['role' => 'tutor']);
-    createReportSession($parent, $tutor, 'pending', 'pending', 350);
-    createReportSession($parent, $tutor, 'confirmed', 'paid', 500);
+    $today = now('Asia/Manila')->toDateString();
+    createReportSession($parent, $tutor, 'pending', 'pending', 350)->update(['session_date' => $today]);
+    createReportSession($parent, $tutor, 'confirmed', 'paid', 500)->update(['session_date' => $today]);
 
     $response = $this->actingAs($admin)->get(route('admin.reports.index'));
 
     $response->assertInertia(fn (Assert $page) => $page
         ->component('Admin/Reports/Index')
-        ->where('totalSessions', 2)
-        ->where('confirmedSessions', 1)
-        ->where('pendingRevenue', fn ($value) => (float) $value === 350.0)
-        ->where('paidRevenue', fn ($value) => (float) $value === 500.0));
+        ->where('status.booked', 2)
+        ->where('status.confirmed', 1)
+        ->where('status.pending', 1)
+        ->where('collection.billed', fn ($value) => (float) $value === 850.0)
+        ->where('collection.paid', fn ($value) => (float) $value === 500.0)
+        ->where('collection.owing.0.amount', fn ($value) => (float) $value === 350.0)
+        ->missing('totalSessions')
+        ->missing('paymentTotals'));
+});
+
+test('admin reports show attendance for the last five weeks', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $parent = User::factory()->create(['role' => 'parent']);
+    $tutor = User::factory()->create(['role' => 'tutor']);
+    $today = now('Asia/Manila')->toDateString();
+    createReportSession($parent, $tutor, 'completed', 'paid', 250)->update(['session_date' => $today]);
+    createReportSession($parent, $tutor, 'cancelled', 'pending', 250)->update(['session_date' => $today]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.reports.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('attendance.weeks', 5)
+            ->where('attendance.weeks.4.attended', 1)
+            ->where('attendance.weeks.4.missed', 1)
+            ->where('attendance.rate', 50)
+            ->where('attendance.topMissed.count', 1));
+});
+
+test('the old report overview page is gone', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+
+    $this->actingAs($admin)->get('/admin/reports/overview')->assertNotFound();
+});
+
+test('report CSV exports can be limited to the selected range', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $parent = User::factory()->create(['role' => 'parent']);
+    $tutor = User::factory()->create(['role' => 'tutor']);
+    createReportSession($parent, $tutor, 'completed', 'paid', 250)->update(['session_date' => now('Asia/Manila')->toDateString()]);
+    createReportSession($parent, $tutor, 'completed', 'paid', 300)->update(['session_date' => now('Asia/Manila')->subMonths(8)->toDateString()]);
+
+    $lines = fn (string $csv) => count(array_filter(explode("\n", trim($csv))));
+
+    $all = $this->actingAs($admin)->get(route('admin.exports.sessions'))->assertOk()->streamedContent();
+    $recent = $this->actingAs($admin)->get(route('admin.exports.sessions', ['range' => 1]))->assertOk()->streamedContent();
+    $payments = $this->actingAs($admin)->get(route('admin.exports.payments', ['range' => 1]))->assertOk()->streamedContent();
+
+    expect($lines($all))->toBe(3)
+        ->and($lines($recent))->toBe(2)
+        ->and($lines($payments))->toBe(2);
 });
 
 test('non-admin users cannot access admin reports', function () {

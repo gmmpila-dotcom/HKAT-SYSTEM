@@ -1,49 +1,46 @@
-import PrimaryButton from '@/Components/PrimaryButton';
-import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
+import GuestLayout from '@/Layouts/GuestLayout';
+import Icon from '@/Components/Icon';
+import { StatusNote, SubmitButton } from '@/Components/AuthFields';
 
 export default function VerifyEmail({ status }) {
     const { post, processing } = useForm({});
 
     const submit = (e) => {
         e.preventDefault();
-
         post(route('verification.send'));
     };
 
     return (
-        <GuestLayout>
-            <Head title="Email Verification" />
+        <GuestLayout title="Check your email" subtitle="We sent you a link to confirm your email address.">
+            <Head title="Verify email" />
 
-            <div className="mb-4 text-sm text-gray-600">
-                Thanks for signing up! Before getting started, could you verify
-                your email address by clicking on the link we just emailed to
-                you? If you didn't receive the email, we will gladly send you
-                another.
+            <div className="mb-5 flex justify-center">
+                <span className="flex h-16 w-16 items-center justify-center rounded-full border-[1.5px] border-black bg-[#EAF1D1]">
+                    <Icon name="mail" className="h-8 w-8" />
+                </span>
             </div>
 
-            {status === 'verification-link-sent' && (
-                <div className="mb-4 text-sm font-medium text-green-600">
-                    A new verification link has been sent to the email address
-                    you provided during registration.
-                </div>
-            )}
+            <p className="mb-5 text-sm leading-relaxed text-gray-700">
+                Open the email and tap the link to finish setting up your account. If it isn&apos;t in your inbox,
+                check your spam folder or send a new one.
+            </p>
 
-            <form onSubmit={submit}>
-                <div className="mt-4 flex items-center justify-between">
-                    <PrimaryButton disabled={processing}>
-                        Resend Verification Email
-                    </PrimaryButton>
+            <StatusNote>
+                {status === 'verification-link-sent' && 'A new verification link has been sent to the email address you signed up with.'}
+            </StatusNote>
 
-                    <Link
-                        href={route('logout')}
-                        method="post"
-                        as="button"
-                        className="rounded-full text-sm font-medium text-gray-600 underline underline-offset-2 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-icyAqua focus:ring-offset-2"
-                    >
-                        Log Out
-                    </Link>
-                </div>
+            <form onSubmit={submit} className="space-y-3">
+                <SubmitButton processing={processing} busyLabel="Sending...">Resend verification email</SubmitButton>
+                <Link
+                    href={route('logout')}
+                    method="post"
+                    as="button"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full text-sm font-medium text-gray-700 hover:bg-black/5"
+                >
+                    <Icon name="logout" className="h-4 w-4" />
+                    Log out
+                </Link>
             </form>
         </GuestLayout>
     );

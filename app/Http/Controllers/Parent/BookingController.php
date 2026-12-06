@@ -10,16 +10,16 @@ use App\Models\TutorProfile;
 use App\Models\User;
 use App\Notifications\SessionStatusNotification;
 use App\Support\RateCalculator;
+use App\Support\SafeWrite;
 use App\Support\StandardRates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Support\SafeWrite;
+use InvalidArgumentException;
 
 class BookingController extends Controller
 {
@@ -300,6 +300,7 @@ class BookingController extends Controller
 
         return response()->json(['tutors' => $tutors]);
     }
+
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
@@ -371,14 +372,14 @@ class BookingController extends Controller
             $validated['end_time'],
         );
 
-        $tutorRates = \App\Support\RateCalculator::overrides((int) $validated['tutor_id']);
+        $tutorRates = RateCalculator::overrides((int) $validated['tutor_id']);
         if (! empty($tutorRates['online_only']) && $validated['location_type'] !== 'online') {
-            throw \Illuminate\Validation\ValidationException::withMessages(['location_type' => 'This tutor teaches online only.']);
+            throw ValidationException::withMessages(['location_type' => 'This tutor teaches online only.']);
         }
 
-        $taught = array_map(fn ($s) => strtolower(trim((string) $s)), \App\Models\TutorProfile::where('user_id', $validated['tutor_id'])->value('specializations') ?? []);
+        $taught = array_map(fn ($s) => strtolower(trim((string) $s)), TutorProfile::where('user_id', $validated['tutor_id'])->value('specializations') ?? []);
         if (! in_array(strtolower(trim($validated['subject'])), $taught, true)) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['tutor_id' => 'This tutor does not teach that subject.']);
+            throw ValidationException::withMessages(['tutor_id' => 'This tutor does not teach that subject.']);
         }
 
         $session = SafeWrite::run(function () use ($student, $validated, $rateApplied) {
@@ -407,7 +408,7 @@ class BookingController extends Controller
         $tutor = User::findOrFail($validated['tutor_id']);
         $user->notify(new SessionStatusNotification(
             'Booking submitted',
-            'Your session booking request is waiting for admin review.',
+            'Your booking is in. A session is reserved for your child once it is paid in Billing.',
             route('parent.dashboard', ['focus' => 'session-'.$session->id]),
         ));
         $tutor->notify(new SessionStatusNotification(

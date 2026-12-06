@@ -12,6 +12,8 @@ use Inertia\Response;
 
 class ScheduleController extends Controller
 {
+    private const TZ = 'Asia/Manila';
+
     public function index(Request $request): Response
     {
         $user = $request->user();
@@ -21,7 +23,9 @@ class ScheduleController extends Controller
         }
 
         $offset = max(-52, min(52, (int) $request->query('week', 0)));
-        $start = now()->startOfWeek(Carbon::SUNDAY)->addWeeks($offset);
+        // Sessions are stored in Manila time, so the week and "today" are Manila's too.
+        $now = Carbon::now(self::TZ);
+        $start = $now->copy()->startOfWeek(Carbon::SUNDAY)->addWeeks($offset);
         $end = $start->copy()->endOfWeek(Carbon::SATURDAY);
 
         $shape = fn (TutoringSession $s) => [
@@ -33,9 +37,11 @@ class ScheduleController extends Controller
             'status' => $s->status,
             'student' => $s->studentProfile?->student_name,
             'location' => $s->location_type,
+            'type' => $s->session_type,
+            'grade' => $s->studentProfile?->grade_level,
         ];
 
-        $sessions = TutoringSession::with('studentProfile:id,student_name')
+        $sessions = TutoringSession::with('studentProfile:id,student_name,grade_level')
             ->where('tutor_id', $user->id)
             ->where('status', '!=', 'cancelled')
             ->whereDate('session_date', '>=', $start->toDateString())
@@ -46,10 +52,10 @@ class ScheduleController extends Controller
             ->map($shape)
             ->values();
 
-        $upNext = TutoringSession::with('studentProfile:id,student_name')
+        $upNext = TutoringSession::with('studentProfile:id,student_name,grade_level')
             ->where('tutor_id', $user->id)
             ->where('status', 'confirmed')
-            ->whereDate('session_date', '>=', now()->toDateString())
+            ->whereDate('session_date', '>=', $now->toDateString())
             ->orderBy('session_date')
             ->orderBy('start_time')
             ->limit(5)
@@ -64,6 +70,7 @@ class ScheduleController extends Controller
                 'offset' => $offset,
                 'start' => $start->toDateString(),
                 'end' => $end->toDateString(),
+                'today' => $now->toDateString(),
             ],
             'summary' => [
                 'count' => $sessions->count(),

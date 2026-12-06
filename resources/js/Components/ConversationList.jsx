@@ -1,15 +1,21 @@
 import { teacherName } from '@/utils/teacherName';
-import { Link } from '@inertiajs/react';
+import Icon from '@/Components/Icon';
+import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import { initials } from '@/utils/format';
 
 export function displayName(name, role) {
     if (!name) return 'Conversation';
     return role === 'tutor' ? teacherName(name) : name;
 }
 
-export function initials(name) {
-    return (name || '?').split(' ').map((part) => part.charAt(0)).slice(0, 2).join('').toUpperCase();
-}
+export { initials };
+
+// Where each role starts a new chat, for the empty list.
+const START_HINT = {
+    parent: 'No conversations yet. Use Message tutor on a session from your dashboard.',
+    tutor: 'No conversations yet. Use Message parent on a student in My Students.',
+};
 
 function listTime(value) {
     if (!value) return '';
@@ -36,6 +42,7 @@ function previewText(c) {
 // The list of chats: search, unread counts, last message, and the Archived view.
 export default function ConversationList({ conversations = [], activeId = null, archivedView = false, archivedCount = 0 }) {
     const [query, setQuery] = useState('');
+    const role = usePage().props.auth?.user?.role;
     const needle = query.trim().toLowerCase();
     const rows = conversations.filter((c) => (displayName(c.person, c.personRole) + ' ' + (c.subject || '')).toLowerCase().includes(needle));
 
@@ -55,13 +62,13 @@ export default function ConversationList({ conversations = [], activeId = null, 
                 <div className="flex gap-2 text-sm">
                     <Link
                         href={route('messages.index')}
-                        className={'rounded-full border px-3 py-1 ' + (!archivedView ? 'border-[#006B6B] bg-[#006B6B] text-white' : 'border-black bg-white hover:bg-gray-50')}
+                        className={'inline-flex min-h-[32px] items-center rounded-full border px-3 py-1 ' + (!archivedView ? 'border-[#006B6B] bg-[#006B6B] text-white' : 'border-black bg-white hover:bg-gray-50')}
                     >
                         Chats
                     </Link>
                     <Link
                         href={route('messages.index', { archived: 1 })}
-                        className={'rounded-full border px-3 py-1 ' + (archivedView ? 'border-[#006B6B] bg-[#006B6B] text-white' : 'border-black bg-white hover:bg-gray-50')}
+                        className={'inline-flex min-h-[32px] items-center rounded-full border px-3 py-1 ' + (archivedView ? 'border-[#006B6B] bg-[#006B6B] text-white' : 'border-black bg-white hover:bg-gray-50')}
                     >
                         Archived{archivedCount > 0 ? ' (' + archivedCount + ')' : ''}
                     </Link>
@@ -70,13 +77,14 @@ export default function ConversationList({ conversations = [], activeId = null, 
 
             <div className="min-h-0 flex-1 overflow-y-auto">
                 {rows.length === 0 && (
-                    <p className="px-4 py-6 text-sm text-gray-700">
+                    <div className="flex flex-col items-center gap-2 px-6 py-10 text-center text-sm text-gray-700">
+                        <Icon name={conversations.length > 0 ? 'search' : 'chat'} className="h-8 w-8 text-[#8FB27A]" />
                         {conversations.length > 0
                             ? 'No conversations match your search.'
                             : archivedView
                                 ? 'No archived chats.'
-                                : 'No conversations yet. Use Message tutor on a session from your dashboard.'}
-                    </p>
+                                : START_HINT[role] || 'No conversations yet.'}
+                    </div>
                 )}
                 {rows.map((c) => {
                     const name = displayName(c.person, c.personRole);

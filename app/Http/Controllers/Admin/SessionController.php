@@ -7,12 +7,13 @@ use App\Models\Payment;
 use App\Models\StudentProfile;
 use App\Models\TutoringSession;
 use App\Notifications\SessionStatusNotification;
+use App\Support\SafeWrite;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Support\SafeWrite;
 
 class SessionController extends Controller
 {
@@ -35,7 +36,6 @@ class SessionController extends Controller
         return Inertia::render('Admin/Sessions/Index', [
             'sessions' => $sessions,
             'studentFilter' => $student ? ['id' => $student->id, 'name' => $student->student_name] : null,
-            'flashStatus' => session('status'),
         ]);
     }
 
@@ -45,12 +45,20 @@ class SessionController extends Controller
             abort(403);
         }
 
+        // Only an unpaid payment can be marked paid; doing it twice would move
+        // paid_at and send the parent a second notice.
+        if ($payment->status !== 'pending') {
+            return back()->withErrors(['payment' => 'This payment is no longer unpaid, so it can’t be marked as paid again.']);
+        }
+
         $payment->load('session.studentProfile.parent', 'session.tutor');
 
         SafeWrite::run(function () use ($payment) {
-            $payment->update([
+            DB::table('payments')->where('id', $payment->id)->update([
                 'status' => 'paid',
                 'paid_at' => now(),
+                'method_label' => 'Marked paid by admin',
+                'updated_at' => now(),
             ]);
 
             $this->notifyParticipants(

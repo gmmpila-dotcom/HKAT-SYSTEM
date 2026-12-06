@@ -1,10 +1,13 @@
 import Modal from '@/Components/Modal';
+import Button from '@/Components/Button';
+import Icon from '@/Components/Icon';
 import { confirmAction } from '@/Components/ConfirmDialog';
 import { router, useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
-const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const MAX_PHOTOS = 6;
+// Errors the layout already shows as a toast.
+const GLOBAL_ERRORS = ['session', 'payment', 'database'];
 
 function dayText(iso) {
     const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
@@ -29,17 +32,20 @@ async function shrink(file) {
     }
 }
 
-function PhotoTile({ src, alt, onRemove, caption, onCaption }) {
+function PhotoTile({ src, alt, onRemove, caption, onCaption, busy = false }) {
     return (
         <div className="relative overflow-hidden rounded-2xl border border-[#8FB27A] bg-white">
             <img src={src} alt={alt} className="h-28 w-full object-cover" />
             <button
                 type="button"
                 onClick={onRemove}
+                disabled={busy}
                 aria-label="Remove photo"
-                className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full border border-black bg-white hover:bg-gray-100"
+                className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full border border-black bg-white shadow-sm hover:bg-red-50 hover:text-red-700 disabled:opacity-60"
             >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                {busy
+                    ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+                    : <Icon name="trash" className="h-4 w-4" />}
             </button>
             {onCaption ? (
                 <input
@@ -62,6 +68,8 @@ function PhotoTile({ src, alt, onRemove, caption, onCaption }) {
 export default function WrapUpPanel({ session, onClose }) {
     const fileRef = useRef(null);
     const [added, setAdded] = useState([]); // { file, url, caption }
+    const [removing, setRemoving] = useState(null);
+    const [removeError, setRemoveError] = useState('');
     const saved = session?.photos || [];
     const { data, setData, post, processing, errors, transform, clearErrors } = useForm({
         note: session?.progress_note?.note || '',
@@ -70,6 +78,7 @@ export default function WrapUpPanel({ session, onClose }) {
     useEffect(() => {
         setData('note', session?.progress_note?.note || '');
         setAdded([]);
+        setRemoveError('');
         clearErrors();
     }, [session?.id]);
 
@@ -108,25 +117,56 @@ export default function WrapUpPanel({ session, onClose }) {
             confirmLabel: 'Yes, delete photo',
             danger: true,
         });
-        if (yes) router.delete(route('tutor.session-photos.destroy', photo.id), { preserveScroll: true });
+        if (!yes) return;
+        setRemoving(photo.id);
+        setRemoveError('');
+        router.delete(route('tutor.session-photos.destroy', photo.id), {
+            preserveScroll: true,
+            onError: (errs) => {
+                const key = Object.keys(errs).find((k) => !GLOBAL_ERRORS.includes(k));
+                if (key || !Object.keys(errs).length) setRemoveError(errs[key] || 'The photo couldn’t be removed. Please try again.');
+            },
+            onFinish: () => setRemoving(null),
+        });
+    };
+
+    // Closing without saving drops new photos and note changes, so ask first.
+    const changed = added.length > 0 || data.note.trim() !== (session.progress_note?.note || '').trim();
+    const requestClose = async () => {
+        if (processing) return;
+        if (changed) {
+            const yes = await confirmAction({
+                title: 'Close without saving?',
+                message: added.length > 0
+                    ? 'The ' + (added.length === 1 ? 'new photo' : added.length + ' new photos') + ' and any note changes will not be saved.'
+                    : 'Your note changes will not be saved.',
+                confirmLabel: 'Yes, discard',
+                cancelLabel: 'Keep editing',
+                danger: true,
+            });
+            if (!yes) return;
+        }
+        added.forEach((a) => URL.revokeObjectURL(a.url));
+        setAdded([]);
+        onClose();
     };
 
     return (
-        <Modal show onClose={onClose} maxWidth="2xl">
+        <Modal show onClose={requestClose} maxWidth="2xl">
             <form onSubmit={save}>
-                <div className="flex items-start justify-between gap-3 border-b border-gray-200 px-6 py-4">
-                    <div>
-                        <h2 className="text-2xl" style={FONT_HEAD}>
+                <div className="flex items-start justify-between gap-3 border-b-[1.5px] border-black bg-[#B3DFDF] px-5 py-4 sm:px-6">
+                    <div className="min-w-0">
+                        <h2 className="font-display text-xl font-bold sm:text-2xl">
                             Wrap up: {session.subject} with {session.student_profile ? session.student_profile.student_name : 'your student'}
                         </h2>
                         <p className="text-gray-700">{dayText(session.session_date)} &middot; The parent sees this on Progress and in the Gallery.</p>
                     </div>
-                    <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black hover:bg-gray-50">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                    <button type="button" onClick={requestClose} aria-label="Close" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black bg-white hover:bg-gray-50">
+                        <Icon name="close" className="h-5 w-5" />
                     </button>
                 </div>
 
-                <div className="space-y-5 px-6 py-5">
+                <div className="space-y-5 px-5 py-5 sm:px-6">
                     <label className="block">
                         <span className="text-lg font-semibold">Progress note</span>
                         <textarea
@@ -146,7 +186,7 @@ export default function WrapUpPanel({ session, onClose }) {
                         </div>
                         <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
                             {saved.map((photo) => (
-                                <PhotoTile key={'s' + photo.id} src={photo.url} alt={photo.caption || 'Session photo'} caption={photo.caption} onRemove={() => removeSaved(photo)} />
+                                <PhotoTile key={'s' + photo.id} src={photo.url} alt={photo.caption || 'Session photo'} caption={photo.caption} busy={removing === photo.id} onRemove={() => removeSaved(photo)} />
                             ))}
                             {added.map((item, index) => (
                                 <PhotoTile
@@ -164,22 +204,21 @@ export default function WrapUpPanel({ session, onClose }) {
                                     onClick={() => fileRef.current && fileRef.current.click()}
                                     className="flex min-h-[9rem] flex-col items-center justify-center gap-1 rounded-2xl border-[1.5px] border-dashed border-[#006B6B] bg-[#F3FAF9] font-semibold text-[#006B6B] hover:bg-[#EAF1D1]"
                                 >
-                                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                                    <Icon name="camera" className="h-7 w-7" strokeWidth={1.8} />
                                     Add photos
                                 </button>
                             )}
                         </div>
                         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={pick} className="hidden" />
-                        {photoError && <p className="mt-1 text-sm text-red-700">{photoError}</p>}
+                        {photoError && <p className="mt-1 text-sm text-red-700" role="alert">{photoError}</p>}
+                        {removeError && <p className="mt-1 text-sm text-red-700" role="alert">{removeError}</p>}
                         <p className="mt-2 text-sm text-gray-700">Only take photos of the child&rsquo;s work or the lesson. Photos are only shared with this child&rsquo;s parent.</p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap justify-end gap-3 border-t border-gray-200 px-6 py-4">
-                    <button type="button" onClick={onClose} className="rounded-full border border-black bg-white px-5 py-2.5 hover:bg-gray-50">Skip for now</button>
-                    <button type="submit" disabled={processing} className="rounded-full border border-[#006B6B] bg-[#006B6B] px-6 py-2.5 font-semibold text-white hover:bg-[#005555] disabled:opacity-60">
-                        {processing ? 'Saving...' : 'Save note & photos'}
-                    </button>
+                <div className="flex flex-wrap justify-end gap-3 border-t border-black/15 px-5 py-4 sm:px-6">
+                    <Button variant="secondary" onClick={requestClose} disabled={processing}>{changed ? 'Cancel' : 'Skip for now'}</Button>
+                    <Button type="submit" icon="check" busy={processing} busyLabel="Saving...">Save note &amp; photos</Button>
                 </div>
             </form>
         </Modal>

@@ -15,15 +15,16 @@ function Sections({ sections }) {
 }
 
 // The Terms and Privacy Notice in a pop-up, so the sign-up form keeps what was typed.
-export default function TermsModal({ show, tab, onTab, onClose, onAgree }) {
+// Without onAgree it is read-only (used from the landing page footer).
+export default function TermsModal({ show, tab, onTab, onClose, onAgree, title = 'Before you sign up' }) {
     return (
         <Modal show={show} onClose={onClose} maxWidth="2xl">
-            <div className="flex items-center justify-between border-b border-black/25 bg-[#B3DFDF] px-6 py-4">
-                <h2 className="text-2xl font-bold" style={FONT_HEAD}>Before you sign up</h2>
+            <div className="flex items-center justify-between gap-3 border-b border-black/25 bg-[#B3DFDF] px-5 py-4 sm:px-6">
+                <h2 className="text-xl font-bold sm:text-2xl" style={FONT_HEAD}>{title}</h2>
                 <button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-2 text-3xl leading-none hover:bg-white/60">&times;</button>
             </div>
 
-            <div className="flex gap-2 px-6 pt-4" role="tablist">
+            <div className="flex flex-wrap gap-2 px-5 pt-4 sm:px-6" role="tablist">
                 {[{ key: 'terms', label: 'Terms and Conditions' }, { key: 'privacy', label: 'Privacy Notice' }].map((t) => (
                     <button
                         key={t.key}
@@ -38,14 +39,16 @@ export default function TermsModal({ show, tab, onTab, onClose, onAgree }) {
                 ))}
             </div>
 
-            <div className="max-h-[55vh] overflow-y-auto px-6 pb-4 pt-2 text-sm leading-relaxed text-gray-900">
+            <div className="max-h-[55vh] overflow-y-auto px-5 pb-4 pt-2 text-sm leading-relaxed text-gray-900 sm:px-6">
                 <p className="mt-2 text-xs text-gray-600">Last updated {TERMS_UPDATED}</p>
                 <Sections sections={tab === 'privacy' ? PRIVACY : TERMS} />
             </div>
 
-            <div className="flex items-center justify-end gap-3 border-t border-black/20 px-6 py-4">
+            <div className="flex items-center justify-end gap-3 border-t border-black/20 px-5 py-4 sm:px-6">
                 <button type="button" onClick={onClose} className="rounded-full border border-black px-5 py-2 text-sm hover:bg-gray-50">Close</button>
-                <button type="button" onClick={onAgree} className="rounded-full bg-[#006B6B] px-5 py-2 text-sm font-semibold text-white hover:bg-[#005555]">I agree</button>
+                {onAgree && (
+                    <button type="button" onClick={onAgree} className="rounded-full bg-[#006B6B] px-5 py-2 text-sm font-semibold text-white hover:bg-[#005555]">I agree</button>
+                )}
             </div>
         </Modal>
     );

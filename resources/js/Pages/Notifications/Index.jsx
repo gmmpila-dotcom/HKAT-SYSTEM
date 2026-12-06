@@ -1,74 +1,117 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, useForm } from '@inertiajs/react';
+import Button from '@/Components/Button';
+import Icon from '@/Components/Icon';
+import { fmtDateTime } from '@/utils/format';
+import { Head, router } from '@inertiajs/react';
+import { useState } from 'react';
 
-export default function Index({ notifications = [] }) {
-    const { patch: markAll, processing: markingAll } = useForm();
+export default function Index({ notifications = [], pagination = null, unreadCount = 0 }) {
+    const [markingAll, setMarkingAll] = useState(false);
+
+    const markAll = () => {
+        setMarkingAll(true);
+        router.patch(route('notifications.read-all'), {}, { preserveScroll: true, onFinish: () => setMarkingAll(false) });
+    };
 
     return (
         <AuthenticatedLayout
             header={
-                <div className="flex items-center justify-between">
-                    <h2 className="text-2xl font-serif font-bold leading-tight text-gray-800">
-                        Notifications
-                    </h2>
-                    <button
-                        type="button"
-                        onClick={() => markAll(route('notifications.read-all'))}
-                        disabled={markingAll}
-                        className="rounded-full border border-gray-800 bg-white px-4 py-2 text-sm font-medium text-gray-800 disabled:opacity-50"
-                    >
-                        {markingAll ? 'Updating...' : 'Mark all as read'}
-                    </button>
+                <div>
+                    <h1 className="font-display text-2xl font-bold text-gray-900">Notifications</h1>
+                    <p className="text-gray-700">{unreadCount > 0 ? unreadCount + ' unread' : 'You’re all caught up'}</p>
                 </div>
             }
         >
             <Head title="Notifications" />
 
-            <div className="py-8">
-                <div className="mx-auto max-w-3xl space-y-4 sm:px-6 lg:px-8">
-                    {notifications.length === 0 ? (
-                        <div className="rounded-3xl border border-gray-800 bg-white p-8 text-sm text-gray-600 shadow-sm">
-                            You have no notifications yet.
-                        </div>
-                    ) : (
-                        notifications.map((notification) => (
-                            <NotificationRow key={notification.id} notification={notification} />
-                        ))
-                    )}
+            <div className="mx-auto max-w-3xl space-y-4 px-4 pb-12 pt-4 sm:px-6 lg:px-8">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm text-gray-600">
+                        {pagination && pagination.total > 0 ? 'Showing ' + pagination.from + '–' + pagination.to + ' of ' + pagination.total : ''}
+                    </p>
+                    <Button
+                        size="sm"
+                        variant="secondary"
+                        icon="checkCircle"
+                        onClick={markAll}
+                        disabled={unreadCount === 0}
+                        busy={markingAll}
+                        busyLabel="Updating..."
+                    >
+                        Mark all as read
+                    </Button>
                 </div>
+
+                {notifications.length === 0 ? (
+                    <div className="flex flex-col items-center gap-3 rounded-3xl border-[1.5px] border-black bg-white px-6 py-12 text-center text-gray-700">
+                        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF1D1] text-[#006B6B]">
+                            <Icon name="bell" className="h-7 w-7" />
+                        </span>
+                        You have no notifications yet.
+                    </div>
+                ) : (
+                    <ul className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-white">
+                        {notifications.map((notification) => (
+                            <NotificationRow key={notification.id} notification={notification} />
+                        ))}
+                    </ul>
+                )}
+
+                {pagination && pagination.lastPage > 1 && (
+                    <nav className="flex items-center justify-between gap-3" aria-label="Pages">
+                        {pagination.prev ? (
+                            <Button size="sm" variant="secondary" href={pagination.prev}>
+                                <Icon name="arrowLeft" className="h-4 w-4" strokeWidth={2} /> Newer
+                            </Button>
+                        ) : <span />}
+                        <span className="text-sm text-gray-600">Page {pagination.page} of {pagination.lastPage}</span>
+                        {pagination.next ? (
+                            <Button size="sm" variant="secondary" href={pagination.next}>
+                                Older <Icon name="arrowRight" className="h-4 w-4" strokeWidth={2} />
+                            </Button>
+                        ) : <span />}
+                    </nav>
+                )}
             </div>
         </AuthenticatedLayout>
     );
 }
 
 function NotificationRow({ notification }) {
-    const { patch, processing } = useForm();
+    const [busy, setBusy] = useState(false);
     const data = notification.data || {};
+    const unread = !notification.read_at;
+
+    const markRead = () => {
+        setBusy(true);
+        router.patch(route('notifications.read', notification.id), {}, { preserveScroll: true, onFinish: () => setBusy(false) });
+    };
 
     return (
-        <div className={`rounded-3xl border border-gray-800 p-5 shadow-sm ${notification.read_at ? 'bg-white' : 'bg-[#FFF4CC]'}`}>
-            <div className="flex items-start justify-between gap-4">
-                <div>
-                    <h3 className="font-serif text-lg font-bold text-gray-800">{data.title || 'Notification'}</h3>
-                    <p className="mt-1 text-sm text-gray-700">{data.message}</p>
-                    <p className="mt-2 text-xs text-gray-500">{notification.created_at}</p>
+        <li className={'flex items-start gap-3 border-b border-black/15 px-4 py-4 last:border-b-0 sm:gap-4 sm:px-5 ' + (unread ? 'bg-[#EAF1D1]' : 'bg-white')}>
+            <span className={'mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full ' + (unread ? 'bg-[#006B6B] text-white' : 'bg-gray-100 text-gray-500')}>
+                <Icon name="bell" className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <h2 className={'text-base ' + (unread ? 'font-bold text-gray-900' : 'font-semibold text-gray-800')}>
+                        {data.title || 'Notification'}
+                        {unread && <span className="sr-only"> (unread)</span>}
+                    </h2>
+                    <time dateTime={notification.created_at} title={fmtDateTime(notification.created_at)} className="text-xs text-gray-600">
+                        {notification.ago || fmtDateTime(notification.created_at)}
+                    </time>
                 </div>
-                {!notification.read_at && (
-                    <button
-                        type="button"
-                        onClick={() => patch(route('notifications.read', notification.id))}
-                        disabled={processing}
-                        className="shrink-0 rounded-full border border-gray-800 bg-white px-3 py-2 text-xs font-medium text-gray-800 disabled:opacity-50"
-                    >
-                        Mark read
-                    </button>
-                )}
+                {data.message && <p className="mt-0.5 text-sm text-gray-700">{data.message}</p>}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {data.url && (
+                        <Button size="sm" variant="soft" icon="arrowRight" href={route('notifications.open', notification.id)}>Open</Button>
+                    )}
+                    {unread && (
+                        <Button size="sm" variant="ghost" icon="check" onClick={markRead} busy={busy} busyLabel="Marking...">Mark as read</Button>
+                    )}
+                </div>
             </div>
-            {data.url && (
-                <Link href={route('notifications.open', notification.id)} className="mt-2 inline-flex min-h-[36px] items-center text-sm font-semibold text-[#006B6B] underline">
-                    Open
-                </Link>
-            )}
-        </div>
+        </li>
     );
 }

@@ -1,9 +1,6 @@
-import InputError from '@/Components/InputError';
-import InputLabel from '@/Components/InputLabel';
-import PrimaryButton from '@/Components/PrimaryButton';
-import TextInput from '@/Components/TextInput';
-import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, useForm } from '@inertiajs/react';
+import GuestLayout from '@/Layouts/GuestLayout';
+import { PasswordField, SubmitButton, TextField } from '@/Components/AuthFields';
 
 export default function ResetPassword({ token, email }) {
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -15,88 +12,48 @@ export default function ResetPassword({ token, email }) {
 
     const submit = (e) => {
         e.preventDefault();
-
         post(route('password.store'), {
             onFinish: () => reset('password', 'password_confirmation'),
         });
     };
 
     return (
-        <GuestLayout>
-            <Head title="Reset Password" />
+        <GuestLayout title="Choose a new password" subtitle="Pick something you haven't used before.">
+            <Head title="Reset password" />
 
-            <form onSubmit={submit} className="space-y-6">
-                <div>
-                    <InputLabel
-                        htmlFor="email"
-                        value="Email"
-                        className="font-semibold text-gray-800"
-                    />
+            <form onSubmit={submit} className="space-y-4" noValidate>
+                <TextField
+                    id="email"
+                    label="Email"
+                    icon="mail"
+                    type="email"
+                    value={data.email}
+                    onChange={(e) => setData('email', e.target.value)}
+                    autoComplete="username"
+                    error={errors.email}
+                />
 
-                    <TextInput
-                        id="email"
-                        type="email"
-                        name="email"
-                        value={data.email}
-                        className="mt-1 block w-full rounded-lg border-gray-300"
-                        autoComplete="username"
-                        onChange={(e) => setData('email', e.target.value)}
-                    />
+                <PasswordField
+                    id="password"
+                    label="New password"
+                    value={data.password}
+                    onChange={(e) => setData('password', e.target.value)}
+                    error={errors.password}
+                    autoComplete="new-password"
+                    autoFocus
+                    showStrength
+                />
 
-                    <InputError message={errors.email} className="mt-2" />
-                </div>
+                <PasswordField
+                    id="password_confirmation"
+                    label="Confirm new password"
+                    value={data.password_confirmation}
+                    onChange={(e) => setData('password_confirmation', e.target.value)}
+                    error={errors.password_confirmation}
+                    autoComplete="new-password"
+                />
 
-                <div>
-                    <InputLabel
-                        htmlFor="password"
-                        value="Password"
-                        className="font-semibold text-gray-800"
-                    />
-
-                    <TextInput
-                        id="password"
-                        type="password"
-                        name="password"
-                        value={data.password}
-                        className="mt-1 block w-full rounded-lg border-gray-300"
-                        autoComplete="new-password"
-                        isFocused={true}
-                        onChange={(e) => setData('password', e.target.value)}
-                    />
-
-                    <InputError message={errors.password} className="mt-2" />
-                </div>
-
-                <div>
-                    <InputLabel
-                        htmlFor="password_confirmation"
-                        value="Confirm Password"
-                        className="font-semibold text-gray-800"
-                    />
-
-                    <TextInput
-                        type="password"
-                        id="password_confirmation"
-                        name="password_confirmation"
-                        value={data.password_confirmation}
-                        className="mt-1 block w-full rounded-lg border-gray-300"
-                        autoComplete="new-password"
-                        onChange={(e) =>
-                            setData('password_confirmation', e.target.value)
-                        }
-                    />
-
-                    <InputError
-                        message={errors.password_confirmation}
-                        className="mt-2"
-                    />
-                </div>
-
-                <div className="flex items-center justify-end">
-                    <PrimaryButton className="w-full sm:w-auto" disabled={processing}>
-                        Reset Password
-                    </PrimaryButton>
-                </div>
+                <SubmitButton processing={processing} busyLabel="Saving...">Reset password</SubmitButton>
             </form>
         </GuestLayout>
     );

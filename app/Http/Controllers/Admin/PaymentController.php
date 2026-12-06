@@ -4,13 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
+use App\Models\User;
 use App\Support\RateCalculator;
 use App\Support\StandardRates;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
-use InvalidArgumentException;
 
 class PaymentController extends Controller
 {
@@ -23,7 +24,8 @@ class PaymentController extends Controller
         }
 
         $payments = Payment::with([
-            'session.studentProfile:id,student_name,grade_level',
+            'session.studentProfile:id,parent_id,student_name,grade_level',
+            'session.studentProfile.parent:id,name',
             'session.tutor:id,name',
         ])->latest()->get();
 
@@ -43,8 +45,8 @@ class PaymentController extends Controller
                 'pending' => (float) $payments->where('status', 'pending')->filter(fn (Payment $p) => $p->session?->status !== 'cancelled')->sum('amount'),
             ],
             'rates' => StandardRates::all(),
-            'tutors' => \App\Models\User::where('role', 'tutor')->orderBy('name')->get(['id', 'name']),
-            'tutorRates' => \Illuminate\Support\Facades\DB::table('tutor_rate_cards')->get()->mapWithKeys(fn ($r) => [$r->user_id => json_decode($r->rates, true)]),
+            'tutors' => User::where('role', 'tutor')->orderBy('name')->get(['id', 'name']),
+            'tutorRates' => DB::table('tutor_rate_cards')->get()->mapWithKeys(fn ($r) => [$r->user_id => json_decode($r->rates, true)]),
         ]);
     }
 
@@ -68,27 +70,33 @@ class PaymentController extends Controller
         $session = $payment->session;
         $student = $session?->studentProfile;
         $category = $this->category($payment);
-        $rate = null;
-
-        if ($session && $student && in_array($category, ['academic', 'home'], true)) {
-            try {
-                $rate = RateCalculator::hourly($student->grade_level, (string) $session->subject, (string) $session->location_type, (int) $session->tutor_id);
-            } catch (InvalidArgumentException) {
-                $rate = null;
-            }
-        }
 
         $start = $session ? substr((string) $session->start_time, 0, 5) : null;
         $end = $session ? substr((string) $session->end_time, 0, 5) : null;
+        $hours = $session ? RateCalculator::hours($start, $end) : 0;
+
+        // The price saved when the session was booked, not today's rate card,
+        // so editing rates later never rewrites an old invoice.
+        $rate = null;
+        if ($session && $session->rate_applied !== null && $hours > 0 && in_array($category, ['academic', 'home'], true)) {
+            $rate = round((float) $session->rate_applied / $hours, 2);
+        }
 
         return [
             'id' => $payment->id,
             'invoice' => 'INV-'.$payment->created_at->format('Y').'-'.str_pad((string) $payment->id, 4, '0', STR_PAD_LEFT),
             'amount' => (float) $payment->amount,
             'status' => $payment->status,
+            'refunded_at' => $payment->refunded_at?->toIso8601String(),
+            'refund_reference' => $payment->refund_reference,
+            'method' => $payment->method_label ?: $payment->payment_method,
+            'reference' => $payment->transaction_reference,
+            'paid_at' => $payment->paid_at?->toIso8601String(),
             'category' => $category,
             'date' => ($payment->paid_at ?? $payment->created_at)->toDateString(),
+            'session_status' => $session?->status,
             'student' => $student?->student_name,
+            'parent' => $student?->parent?->name,
             'grade' => $student?->grade_level,
             'tutor' => $session?->tutor?->name,
             'subject' => $session?->subject,
@@ -97,7 +105,7 @@ class PaymentController extends Controller
             'session_date' => $session ? substr((string) $session->session_date, 0, 10) : null,
             'start_time' => $start,
             'end_time' => $end,
-            'hours' => $session ? RateCalculator::hours($start, $end) : 0,
+            'hours' => $hours,
             'rate' => $rate,
         ];
     }

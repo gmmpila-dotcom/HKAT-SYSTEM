@@ -1,81 +1,89 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { formatDate } from '@/utils/formatDate';
-import { Head, Link } from '@inertiajs/react';
+import Button from '@/Components/Button';
+import Icon from '@/Components/Icon';
+import { formatDate, initials } from '@/utils/format';
+import { Head } from '@inertiajs/react';
 import { Fragment, useState } from 'react';
+import { Card, EmptyState, PAGE, PageHeader, SearchInput, TH, THEAD } from '../Partials/AdminUi';
 
-const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const AVATARS = ['#5E7272', '#3B4A4A', '#3B1F7A', '#6B7A1F', '#006B6B', '#3C5BC4', '#5C6BA8', '#8A5AA8'];
-const COLUMNS = 7;
 
-function initials(name) {
-    return (name || '?').split(' ').map((part) => part.charAt(0)).slice(0, 2).join('').toUpperCase();
-}
-
-function Search({ value, onChange }) {
-    return (
-        <div className="relative w-full max-w-md">
-            <svg className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" />
-                <path d="M21 21l-4.35-4.35" />
-            </svg>
-            <input
-                type="text"
-                value={value}
-                onChange={(event) => onChange(event.target.value)}
-                placeholder="Search name, grade, tutor, or subject"
-                aria-label="Search students"
-                className="w-full rounded-2xl border-[1.5px] border-black bg-[#D9D9D9] py-3 pl-12 pr-4 focus:border-black focus:ring-0"
-            />
-        </div>
-    );
-}
-
-// Shows the first few subjects and folds the rest into a "+N" chip, so a row never grows taller.
+// Shows the first few subjects; "+N" opens the rest in place (works on tap, not just hover).
 function SubjectChips({ subjects = [], max = 3 }) {
-    if (subjects.length === 0) {
-        return <span className="text-gray-600">-</span>;
-    }
+    const [open, setOpen] = useState(false);
+    if (subjects.length === 0) return <span className="text-gray-500">&mdash;</span>;
 
-    const shown = subjects.slice(0, max);
-    const rest = subjects.slice(max);
+    const shown = open ? subjects : subjects.slice(0, max);
+    const rest = subjects.length - max;
 
     return (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
             {shown.map((subject) => (
-                <span key={subject} className="whitespace-nowrap rounded-full bg-[#EAF1D1] px-3 py-1 text-sm">{subject}</span>
+                <span key={subject} className="whitespace-nowrap rounded-full bg-[#EAF1D1] px-2.5 py-0.5 text-sm">{subject}</span>
             ))}
-            {rest.length > 0 && (
-                <span className="cursor-default whitespace-nowrap rounded-full border border-dashed border-gray-500 px-3 py-1 text-sm" title={rest.join(', ')}>
-                    +{rest.length}
-                </span>
+            {rest > 0 && (
+                <button
+                    type="button"
+                    onClick={() => setOpen(!open)}
+                    aria-expanded={open}
+                    className="whitespace-nowrap rounded-full border border-dashed border-gray-500 px-2.5 py-0.5 text-sm hover:bg-gray-50"
+                >
+                    {open ? 'Show less' : '+' + rest + ' more'}
+                </button>
             )}
         </div>
     );
 }
 
 function Progress({ completed, total }) {
+    return <span className="inline-block whitespace-nowrap rounded-full bg-[#DCEBCF] px-2.5 py-0.5 text-sm text-[#2F4A22]">{completed} of {total} completed</span>;
+}
+
+function Avatar({ student }) {
     return (
-        <span className="inline-block whitespace-nowrap rounded-full bg-[#BFEBC4] px-3 py-1 text-sm">{completed} of {total} completed</span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white" style={{ backgroundColor: AVATARS[student.id % AVATARS.length] }}>
+            {initials(student.name)}
+        </span>
     );
 }
 
-function Chevron({ open }) {
+function ProgressCell({ student: s }) {
+    if ((s.tutors || []).length > 0) return <Progress completed={s.completed} total={s.total} />;
     return (
-        <svg className={`h-4 w-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-            <path d="m9 6 6 6-6 6" />
-        </svg>
+        <>
+            <span className="inline-block whitespace-nowrap rounded-full bg-gray-100 px-2.5 py-0.5 text-sm text-gray-700">No current sessions</span>
+            {s.last_session && <div className="mt-1 whitespace-nowrap text-xs text-gray-600">Last session {formatDate(s.last_session)}</div>}
+        </>
+    );
+}
+
+function HistoryButton({ student: s }) {
+    return (
+        <Button href={route('admin.sessions.index', { student: s.id })} variant="secondary" size="sm" icon="clipboard">
+            History{s.history_count > 0 ? ` (${s.history_count})` : ''}
+        </Button>
+    );
+}
+
+function Contact({ student: s }) {
+    return (
+        <>
+            <div>{s.parent || '-'}</div>
+            <div className="inline-flex items-center gap-1 text-sm text-gray-600">
+                {s.phone ? <><Icon name="phone" className="h-3.5 w-3.5" />{s.phone}</> : 'No phone on file'}
+            </div>
+        </>
     );
 }
 
 function StudentRow({ student: s, open, onToggle }) {
     const tutors = s.tutors || [];
     const multi = tutors.length > 1;
-    const hasCurrent = tutors.length > 0;
 
     return (
         <Fragment>
-            <tr className="border-t border-black">
-                <td className="px-6 py-4">
+            <tr className="border-t border-black/15 align-top">
+                <td className="px-4 py-3 pl-6">
                     <div className="flex items-center gap-3">
                         {multi ? (
                             <button
@@ -86,77 +94,73 @@ function StudentRow({ student: s, open, onToggle }) {
                                 aria-label={`${open ? 'Hide' : 'Show'} tutors for ${s.name}`}
                                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006B6B]"
                             >
-                                <Chevron open={open} />
+                                <Icon name="chevronRight" className={'h-4 w-4 transition-transform motion-reduce:transition-none ' + (open ? 'rotate-90' : '')} strokeWidth={2.4} />
                             </button>
                         ) : (
                             <span className="h-8 w-8 shrink-0" aria-hidden="true" />
                         )}
-                        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-lg font-bold text-white" style={{ backgroundColor: AVATARS[s.id % AVATARS.length] }}>
-                            {initials(s.name)}
-                        </span>
-                        <span className="text-lg">{s.name}</span>
+                        <Avatar student={s} />
+                        <div className="min-w-0">
+                            <div className="font-semibold">{s.name}</div>
+                            <div className="text-xs text-gray-600">{s.grade}</div>
+                        </div>
                     </div>
                 </td>
-                <td className="px-3 py-4 text-lg">{s.grade}</td>
-                <td className="px-3 py-4">
-                    <SubjectChips subjects={s.subjects} max={multi ? 2 : 3} />
-                </td>
-                <td className="px-3 py-4">
-                    {!hasCurrent && <span className="text-gray-600">No current classes</span>}
-                    {hasCurrent && (
-                        <div className="text-lg">
+                <td className="px-4 py-3"><SubjectChips subjects={s.subjects} max={multi ? 2 : 3} /></td>
+                <td className="px-4 py-3">
+                    {tutors.length === 0 ? <span className="text-gray-500">&mdash;</span> : (
+                        <div>
                             {tutors[0].name}
-                            {multi && <span className="ml-1 text-sm text-gray-600">+{tutors.length - 1} more</span>}
+                            {multi && <span className="ml-1 text-xs text-gray-600">+{tutors.length - 1} more</span>}
                         </div>
                     )}
                 </td>
-                <td className="px-3 py-4">
-                    {hasCurrent ? (
-                        <Progress completed={s.completed} total={s.total} />
-                    ) : (
-                        <>
-                            <span className="inline-block whitespace-nowrap rounded-full bg-gray-200 px-3 py-1 text-sm">No current sessions</span>
-                            {s.last_session && (
-                                <div className="mt-1 whitespace-nowrap text-xs text-gray-600">Last session {formatDate(s.last_session)}</div>
-                            )}
-                        </>
-                    )}
-                </td>
-                <td className="px-3 py-4">
-                    <div className="text-lg">{s.parent || '-'}</div>
-                    <div className="text-sm text-gray-600">{s.phone || 'No phone on file'}</div>
-                </td>
-                <td className="px-6 py-4">
-                    <Link
-                        href={route('admin.sessions.index', { student: s.id })}
-                        className="inline-flex whitespace-nowrap rounded-xl border-[1.5px] border-[#006B6B] px-3 py-2 text-sm font-semibold text-[#006B6B] transition hover:bg-[#006B6B] hover:text-white"
-                    >
-                        View history{s.history_count > 0 ? ` (${s.history_count})` : ''}
-                    </Link>
-                </td>
+                <td className="px-4 py-3"><ProgressCell student={s} /></td>
+                <td className="hidden px-4 py-3 lg:table-cell"><Contact student={s} /></td>
+                <td className="px-4 py-3 pr-6 text-right"><HistoryButton student={s} /></td>
             </tr>
 
             {multi && open && tutors.map((tutor, index) => (
                 <tr key={tutor.id} id={index === 0 ? `tutors-${s.id}` : undefined} className="bg-[#F4FAFA]">
-                    <td className="px-6 py-3" />
-                    <td className="px-3 py-3" />
-                    <td className="px-3 py-3">
-                        <SubjectChips subjects={tutor.subjects} />
-                    </td>
-                    <td className="px-3 py-3">
-                        <div className="flex items-center gap-2 text-lg">
+                    <td className="px-4 py-2 pl-6" />
+                    <td className="px-4 py-2"><SubjectChips subjects={tutor.subjects} /></td>
+                    <td className="px-4 py-2">
+                        <div className="flex items-center gap-2">
                             <span className="-mt-3 h-5 w-3 shrink-0 rounded-bl-md border-b-2 border-l-2 border-gray-300" aria-hidden="true" />
                             {tutor.name}
                         </div>
                     </td>
-                    <td className="px-3 py-3">
-                        <Progress completed={tutor.completed} total={tutor.total} />
-                    </td>
-                    <td className="px-3 py-3" />
-                    <td className="px-6 py-3" />
+                    <td className="px-4 py-2"><Progress completed={tutor.completed} total={tutor.total} /></td>
+                    <td className="hidden px-4 py-2 lg:table-cell" />
+                    <td className="px-4 py-2 pr-6" />
                 </tr>
             ))}
         </Fragment>
+    );
+}
+
+// Phones: one card per student, with every current tutor listed.
+function StudentCard({ student: s }) {
+    const tutors = s.tutors || [];
+    return (
+        <li className="space-y-3 px-4 py-4">
+            <div className="flex items-center gap-3">
+                <Avatar student={s} />
+                <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{s.name}</p>
+                    <p className="text-xs text-gray-600">{s.grade}</p>
+                </div>
+                <ProgressCell student={s} />
+            </div>
+            <SubjectChips subjects={s.subjects} />
+            {tutors.length > 0 && (
+                <p className="text-sm text-gray-700"><span className="text-gray-500">Tutors: </span>{tutors.map((t) => t.name).join(', ')}</p>
+            )}
+            <div className="flex flex-wrap items-end justify-between gap-3 text-sm">
+                <div><Contact student={s} /></div>
+                <HistoryButton student={s} />
+            </div>
+        </li>
     );
 }
 
@@ -184,59 +188,56 @@ export default function Index({ students = [], windowDays = 30 }) {
 
     return (
         <AuthenticatedLayout
-            header={
-                <div>
-                    <h1 className="text-3xl font-bold text-gray-900" style={FONT_HEAD}>Students</h1>
-                    <p className="text-lg text-gray-800">{students.length} enrolled {students.length === 1 ? 'learner' : 'learners'}</p>
-                </div>
-            }
+            header={<PageHeader title="Students" subtitle={students.length + ' enrolled ' + (students.length === 1 ? 'learner' : 'learners')} />}
         >
             <Head title="Students" />
 
-            <div className="space-y-5 px-6 pb-12 pt-6 sm:px-8">
-                <div className="flex flex-wrap items-center gap-3">
-                    <Search value={query} onChange={setQuery} />
-                    {expandable.length > 0 && (
-                        <button
-                            type="button"
-                            onClick={toggleAll}
-                            className="rounded-xl border-[1.5px] border-black px-4 py-3 text-sm font-medium hover:bg-gray-100"
-                        >
-                            {allOpen ? 'Collapse all' : 'Expand all'}
-                        </button>
+            <div className={PAGE}>
+                <Card bodyClass="">
+                    <div className="flex flex-col gap-3 border-b border-black/15 px-4 py-3 sm:flex-row sm:items-center sm:px-6">
+                        <SearchInput value={query} onChange={setQuery} placeholder="Search name, grade, tutor or subject" label="Search students" />
+                        {expandable.length > 0 && (
+                            <Button variant="ghost" size="sm" icon={allOpen ? 'chevronDown' : 'chevronRight'} onClick={toggleAll} className="hidden self-start md:inline-flex">
+                                {allOpen ? 'Collapse all tutors' : 'Expand all tutors'}
+                            </Button>
+                        )}
+                    </div>
+
+                    {rows.length === 0 ? (
+                        <EmptyState icon="child" title={students.length === 0 ? 'No students yet' : 'No students match'}>
+                            {students.length === 0 ? 'Students appear here once parents add their children.' : 'Try another name, tutor or subject.'}
+                        </EmptyState>
+                    ) : (
+                        <>
+                            <ul className="divide-y divide-black/15 md:hidden">
+                                {rows.map((s) => <StudentCard key={s.id} student={s} />)}
+                            </ul>
+                            <div className="hidden overflow-x-auto md:block">
+                                <table className="w-full text-left text-sm">
+                                    <thead className={THEAD}>
+                                        <tr>
+                                            <th className={TH + ' pl-6'}>Student</th>
+                                            <th className={TH}>Current subjects</th>
+                                            <th className={TH}>Current tutor</th>
+                                            <th className={TH}>Progress</th>
+                                            <th className={TH + ' hidden lg:table-cell'}>Parent contact</th>
+                                            <th className={TH + ' pr-6'}><span className="sr-only">Actions</span></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {rows.map((s) => (
+                                            <StudentRow key={s.id} student={s} open={expanded.has(s.id)} onToggle={() => toggle(s.id)} />
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
                     )}
-                </div>
+                </Card>
 
-                <div className="overflow-x-auto rounded-3xl border-[1.5px] border-black bg-white">
-                    <table className="w-full min-w-[1050px] text-left">
-                        <thead className="bg-[#B3DFDF] text-sm uppercase tracking-wide">
-                            <tr>
-                                <th className="px-6 py-4 font-normal">Student</th>
-                                <th className="px-3 py-4 font-normal">Grade</th>
-                                <th className="px-3 py-4 font-normal">Current subjects</th>
-                                <th className="px-3 py-4 font-normal">Current tutor</th>
-                                <th className="px-3 py-4 font-normal">Progress</th>
-                                <th className="px-3 py-4 font-normal">Parent contact</th>
-                                <th className="px-6 py-4 font-normal"><span className="sr-only">Actions</span></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {rows.length === 0 && (
-                                <tr>
-                                    <td colSpan={COLUMNS} className="px-6 py-6 text-gray-700">
-                                        {students.length === 0 ? 'No students are enrolled yet.' : 'No students match your search.'}
-                                    </td>
-                                </tr>
-                            )}
-                            {rows.map((s) => (
-                                <StudentRow key={s.id} student={s} open={expanded.has(s.id)} onToggle={() => toggle(s.id)} />
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-
-                <p className="text-sm text-gray-600">
-                    Current means sessions that are upcoming or happened in the last {windowDays} days. Use View history to see every session a student has booked.
+                <p className="flex items-start gap-2 text-sm text-gray-600">
+                    <Icon name="info" className="mt-0.5 h-4 w-4 shrink-0" />
+                    Current means sessions that are upcoming or happened in the last {windowDays} days. Use History to see every session a student has booked.
                 </p>
             </div>
         </AuthenticatedLayout>

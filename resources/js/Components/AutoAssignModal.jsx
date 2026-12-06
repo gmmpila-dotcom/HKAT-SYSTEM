@@ -1,8 +1,11 @@
+import Button from '@/Components/Button';
+import Icon from '@/Components/Icon';
+import Modal from '@/Components/Modal';
+import { fmtTime, initials } from '@/utils/format';
 import { router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
-const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
-const DOT = ' \u00B7 ';
+const DOT = ' · ';
 
 function getJson(url) {
     return fetch(url, {
@@ -11,37 +14,42 @@ function getJson(url) {
     }).then((res) => (res.ok ? res.json() : Promise.reject(res)));
 }
 
-function fmtTime(value) {
-    const [h, m] = String(value).split(':').map(Number);
-    const suffix = h >= 12 ? 'PM' : 'AM';
-    const hour = h % 12 === 0 ? 12 : h % 12;
-    return hour + ':' + String(m).padStart(2, '0') + ' ' + suffix;
-}
-
 function shortDay(value) {
     const [y, m, d] = String(value).slice(0, 10).split('-').map(Number);
     return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-function initials(name) {
-    return (name || '?').split(' ').map((part) => part.charAt(0)).slice(0, 2).join('').toUpperCase();
-}
-
-function Factor({ title, value, note, boxed = true }) {
+function Factor({ icon, title, value, note }) {
     return (
-        <div className={'rounded-2xl border border-black/60 px-4 py-3 ' + (boxed ? 'bg-white' : '')}>
-            <div className="flex items-center justify-between gap-3">
-                <span className="font-semibold">{title}</span>
-                <span>{value}</span>
+        <div className="flex gap-3 rounded-2xl border border-black/20 bg-white px-4 py-3">
+            <Icon name={icon} className="mt-0.5 h-5 w-5 shrink-0 text-[#006B6B]" />
+            <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-3">
+                    <span className="font-semibold">{title}</span>
+                    <span className="text-sm font-semibold">{value}</span>
+                </div>
+                <p className="text-sm text-gray-700">{note}</p>
             </div>
-            <p className="text-sm text-gray-700">{note}</p>
         </div>
     );
 }
 
-export default function AutoAssignModal({ onClose }) {
+/**
+ * Suggests the best free tutor for a pending request.
+ *   <AutoAssignModal show={open} onClose={...} />                 choose a request inside
+ *   <AutoAssignModal show={open} sessionId={12} onClose={...} />  start on one request
+ */
+export default function AutoAssignModal({ show = true, sessionId = null, onClose }) {
+    return (
+        <Modal show={show} onClose={onClose} maxWidth="2xl">
+            {show && <AutoAssignBody sessionId={sessionId} onClose={onClose} />}
+        </Modal>
+    );
+}
+
+function AutoAssignBody({ sessionId, onClose }) {
     const [requests, setRequests] = useState(null);
-    const [requestId, setRequestId] = useState('');
+    const [requestId, setRequestId] = useState(sessionId ? String(sessionId) : '');
     const [data, setData] = useState(null);
     const [index, setIndex] = useState(0);
     const [error, setError] = useState('');
@@ -60,6 +68,7 @@ export default function AutoAssignModal({ onClose }) {
         }
         setError('');
         setIndex(0);
+        setData(null);
         getJson(route('admin.sessions.suggestions', requestId))
             .then(setData)
             .catch(() => setError('Could not compare tutors for this request.'));
@@ -79,29 +88,33 @@ export default function AutoAssignModal({ onClose }) {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-            <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-start justify-between gap-4 border-b border-black/30 px-6 py-4">
-                    <div>
-                        <h3 className="text-2xl" style={FONT_HEAD}>&#10022; AI auto-assign</h3>
-                        <p className="text-gray-700">
-                            {selected
-                                ? 'Pending request' + DOT + selected.student + DOT + selected.grade + ' ' + selected.subject + DOT + shortDay(selected.date) + DOT + fmtTime(selected.start) + DOT + (data ? data.session.hours + ' hrs' : '')
-                                : 'Choose a pending request to find the best tutor.'}
-                        </p>
-                    </div>
-                    <button type="button" onClick={onClose} aria-label="Close" className="text-3xl leading-none hover:opacity-60">&times;</button>
+        <>
+            <div className="flex items-start justify-between gap-4 border-b border-black/20 bg-[#B3DFDF] px-5 py-4 sm:px-6">
+                <div className="min-w-0">
+                    <h2 className="flex items-center gap-2 font-display text-xl font-bold sm:text-2xl">
+                        <Icon name="sparkles" className="h-6 w-6 text-[#006B6B]" />Auto-assign a tutor
+                    </h2>
+                    <p className="text-sm text-gray-800">
+                        {selected
+                            ? selected.student + DOT + selected.grade + ' ' + selected.subject + DOT + shortDay(selected.date) + DOT + fmtTime(selected.start) + (data ? DOT + data.session.hours + ' hrs' : '')
+                            : 'Choose a pending request to find the best free tutor.'}
+                    </p>
                 </div>
+                <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 shrink-0 rounded-full p-2 hover:bg-white/60">
+                    <Icon name="close" className="h-5 w-5" strokeWidth={2.2} />
+                </button>
+            </div>
 
-                <div className="space-y-4 px-6 py-5">
-                    {requests === null && !error && <p className="text-gray-700">Loading requests...</p>}
-                    {requests && requests.length === 0 && <p className="rounded-2xl bg-[#EAF1D1] p-4">No pending requests need a tutor right now.</p>}
+            <div className="space-y-4 px-5 py-5 sm:px-6">
+                {requests === null && !error && <p className="text-gray-700">Loading requests...</p>}
+                {requests && requests.length === 0 && <p className="rounded-2xl bg-[#EAF1D1] p-4">No pending requests need a tutor right now.</p>}
 
-                    {requests && requests.length > 0 && (
+                {requests && requests.length > 0 && (
+                    <label className="block text-sm font-semibold text-gray-800">Pending request
                         <select
                             value={requestId}
                             onChange={(e) => setRequestId(e.target.value)}
-                            className="block w-full rounded-2xl border-[1.5px] border-black bg-white px-4 py-3 focus:border-black focus:ring-0"
+                            className="mt-1 block w-full rounded-xl border-[1.5px] border-black bg-white px-3 py-2.5 text-base font-normal focus:border-[#006B6B] focus:ring-[#006B6B]"
                         >
                             <option value="">Select a pending request...</option>
                             {requests.map((r) => (
@@ -110,57 +123,63 @@ export default function AutoAssignModal({ onClose }) {
                                 </option>
                             ))}
                         </select>
-                    )}
+                    </label>
+                )}
 
-                    {error && <p className="rounded-2xl bg-red-100 p-3 text-red-700">{error}</p>}
+                {error && <p role="alert" className="rounded-2xl border border-[#B42318]/40 bg-red-50 p-3 text-sm text-[#7A1F1F]">{error}</p>}
+                {requestId && !data && !error && <p className="text-gray-700">Comparing tutors...</p>}
 
-                    {data && !candidate && (
-                        <p className="rounded-2xl bg-[#FBE7A6] p-4">No tutor is free for this time. All {data.excluded} compared tutors are busy or outside their saved hours.</p>
-                    )}
+                {data && !candidate && (
+                    <p className="rounded-2xl bg-[#FBE7A6] p-4">No tutor is free for this time. All {data.excluded} compared tutors are busy or outside their saved hours.</p>
+                )}
 
-                    {candidate && (
-                        <>
-                            <div className="flex items-center gap-4 rounded-2xl bg-[#D6EEF0] p-4">
-                                {candidate.photo ? (
-                                    <img src={candidate.photo} alt={candidate.name} className="h-16 w-16 rounded-xl border border-black/40 object-cover" />
-                                ) : (
-                                    <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-[#006B6B] text-xl font-bold text-white">{initials(candidate.name)}</span>
-                                )}
-                                <div className="flex-1">
-                                    <div className="text-xl" style={FONT_HEAD}>{candidate.name}</div>
-                                    <div className="text-gray-700">{candidate.credential || 'Verified tutor'}</div>
-                                </div>
-                                <span className="rounded-full bg-[#EAF1D1] px-3 py-1 text-sm">{index % data.candidates.length === 0 ? 'Best match' : 'Option ' + ((index % data.candidates.length) + 1)}</span>
-                            </div>
-
-                            <p className="text-gray-700">
-                                The system compared all {data.compared} verified tutors against this request. {data.excluded > 0 ? data.excluded + ' were left out because they are busy or outside their saved hours. ' : ''}
-                                Overall score {candidate.score}%. Nothing is booked until you confirm.
-                            </p>
-
-                            <Factor title="Subject match" value={candidate.subject.score + '%'} note={candidate.subject.note} />
-                            <Factor title="Availability" value={candidate.availability.label} note={candidate.availability.note} />
-                            <Factor title="Workload balance" value={candidate.workload.hours + ' / ' + candidate.workload.cap + ' hrs'} note={candidate.workload.note} />
-                            <Factor title="Family history" value={candidate.history.count + ' past ' + (candidate.history.count === 1 ? 'session' : 'sessions')} note={candidate.history.note} />
-
-                            {data.session.location === 'home' && (
-                                <p className="rounded-2xl bg-[#EAF1D1] p-3 text-sm">Home-based session. Transportation fare is not included and must be confirmed with the parent before the visit.</p>
+                {candidate && (
+                    <>
+                        <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-[#D6EEF0] p-4">
+                            {candidate.photo ? (
+                                <img src={candidate.photo} alt="" className="h-14 w-14 rounded-xl border border-black/40 object-cover sm:h-16 sm:w-16" />
+                            ) : (
+                                <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#006B6B] text-xl font-bold text-white sm:h-16 sm:w-16">{initials(candidate.name)}</span>
                             )}
-                        </>
-                    )}
-                </div>
+                            <div className="min-w-0 flex-1">
+                                <div className="font-display text-xl font-bold">{candidate.name}</div>
+                                <div className="text-sm text-gray-700">{candidate.credential || 'Verified tutor'}</div>
+                            </div>
+                            <span className="rounded-full bg-[#EAF1D1] px-3 py-1 text-sm font-semibold">
+                                {index % data.candidates.length === 0 ? 'Best match' : 'Option ' + ((index % data.candidates.length) + 1)}{DOT}{candidate.score}%
+                            </span>
+                        </div>
 
-                <div className="flex flex-wrap justify-end gap-3 border-t border-black/30 px-6 py-4">
-                    {candidate && data.candidates.length > 1 && (
-                        <button type="button" onClick={() => setIndex((i) => i + 1)} className="rounded-xl bg-[#EAF1D1] px-5 py-2 hover:opacity-80">Choose another tutor</button>
-                    )}
-                    {candidate && (
-                        <button type="button" disabled={busy} onClick={assign} className="rounded-xl bg-[#B3DFDF] px-5 py-2 hover:opacity-80 disabled:opacity-50">
-                            {busy ? 'Assigning...' : 'Assign ' + candidate.name.split(' ')[0]}
-                        </button>
-                    )}
-                </div>
+                        <p className="text-sm text-gray-700">
+                            Compared all {data.compared} verified tutors. {data.excluded > 0 ? data.excluded + ' were left out because they are busy or outside their saved hours. ' : ''}
+                            Nothing changes until you assign.
+                        </p>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <Factor icon="book" title="Subject match" value={candidate.subject.score + '%'} note={candidate.subject.note} />
+                            <Factor icon="clock" title="Availability" value={candidate.availability.label} note={candidate.availability.note} />
+                            <Factor icon="chart" title="Workload" value={candidate.workload.hours + ' / ' + candidate.workload.cap + ' hrs'} note={candidate.workload.note} />
+                            <Factor icon="heart" title="Family history" value={candidate.history.count + ' past ' + (candidate.history.count === 1 ? 'session' : 'sessions')} note={candidate.history.note} />
+                        </div>
+
+                        {data.session.location === 'home' && (
+                            <p className="rounded-2xl bg-[#EAF1D1] p-3 text-sm">Home-based session. Transportation fare is not included and must be confirmed with the parent before the visit.</p>
+                        )}
+                    </>
+                )}
             </div>
-        </div>
+
+            <div className="flex flex-wrap justify-end gap-2 border-t border-black/15 px-5 py-4 sm:px-6">
+                <Button variant="secondary" onClick={onClose}>Close</Button>
+                {candidate && data.candidates.length > 1 && (
+                    <Button variant="soft" icon="refresh" onClick={() => setIndex((i) => i + 1)}>Next option</Button>
+                )}
+                {candidate && (
+                    <Button icon="check" busy={busy} busyLabel="Assigning..." onClick={assign}>
+                        Assign {candidate.name.split(' ')[0]}
+                    </Button>
+                )}
+            </div>
+        </>
     );
 }

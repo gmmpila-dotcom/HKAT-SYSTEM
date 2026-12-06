@@ -1,41 +1,47 @@
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { useState } from 'react';
+import Icon from '@/Components/Icon';
+import { confirmAction } from '@/Components/ConfirmDialog';
 
 // "Cancel booking" for a parent's own unpaid, pending session.
 // Asks once before cancelling; the server checks the same rules again.
-export default function CancelBooking({ sessionId, className = '' }) {
-    const [asking, setAsking] = useState(false);
+// A refusal is shown next to this button only, not next to every booking.
+export default function CancelBooking({ sessionId, summary, className = '' }) {
     const [busy, setBusy] = useState(false);
-    const error = usePage().props.errors?.session;
+    const [error, setError] = useState('');
 
-    const cancel = () => {
+    const cancel = async () => {
+        const yes = await confirmAction({
+            title: 'Cancel this booking?',
+            message: 'The tutor and the admin will be told, and it will be removed from your bill.',
+            details: summary ? [['Session', summary]] : [],
+            confirmLabel: 'Yes, cancel booking',
+            cancelLabel: 'Keep it',
+            danger: true,
+        });
+        if (!yes) return;
+
         setBusy(true);
+        setError('');
         router.patch(route('parent.sessions.cancel', sessionId), {}, {
             preserveScroll: true,
-            onFinish: () => { setBusy(false); setAsking(false); },
+            onError: (errors) => setError(errors.session || 'The booking couldn’t be cancelled. Please try again.'),
+            onFinish: () => setBusy(false),
         });
     };
 
-    if (!asking) {
-        return (
-            <span className={className}>
-                <button type="button" onClick={() => setAsking(true)} className="text-sm text-red-800 underline hover:text-red-900">
-                    Cancel booking
-                </button>
-                {error && <span className="ml-2 text-sm text-red-700">{error}</span>}
-            </span>
-        );
-    }
-
     return (
-        <span className={'inline-flex flex-wrap items-center gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-sm ' + className}>
-            <span>Cancel this booking?</span>
-            <button type="button" disabled={busy} onClick={cancel} className="rounded-full border border-red-800 bg-red-700 px-3 py-0.5 text-white hover:bg-red-800 disabled:opacity-60">
-                {busy ? 'Cancelling...' : 'Yes, cancel'}
+        <span className={'inline-flex flex-wrap items-center gap-x-2 gap-y-1 ' + className}>
+            <button
+                type="button"
+                onClick={cancel}
+                disabled={busy}
+                className="inline-flex min-h-[32px] items-center gap-1 text-sm font-medium text-[#B42318] underline-offset-2 hover:underline disabled:opacity-60"
+            >
+                <Icon name="close" className="h-3.5 w-3.5" strokeWidth={2.2} />
+                {busy ? 'Cancelling...' : 'Cancel booking'}
             </button>
-            <button type="button" disabled={busy} onClick={() => setAsking(false)} className="rounded-full border border-black bg-white px-3 py-0.5 hover:bg-gray-50">
-                Keep it
-            </button>
+            {error && <span role="alert" className="text-sm text-[#B42318]">{error}</span>}
         </span>
     );
 }

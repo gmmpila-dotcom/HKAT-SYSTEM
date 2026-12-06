@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\TutorProfile;
 use App\Models\TutoringSession;
+use App\Models\TutorProfile;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -22,7 +22,7 @@ class ScheduleController extends Controller
         $start = now()->startOfWeek(Carbon::SUNDAY)->addWeeks($offset);
         $end = $start->copy()->endOfWeek(Carbon::SATURDAY);
 
-        $sessions = TutoringSession::with(['studentProfile:id,student_name', 'tutor:id,name'])
+        $sessions = TutoringSession::with(['studentProfile:id,parent_id,student_name,grade_level', 'studentProfile.parent:id,name', 'tutor:id,name', 'payment:id,session_id,amount,status'])
             ->whereDate('session_date', '>=', $start->toDateString())
             ->whereDate('session_date', '<=', $end->toDateString())
             ->where('status', '!=', 'cancelled')
@@ -37,8 +37,19 @@ class ScheduleController extends Controller
                 'subject' => $s->subject,
                 'status' => $s->status,
                 'student' => $s->studentProfile?->student_name,
+                'student_id' => $s->student_profile_id,
+                'grade' => $s->studentProfile?->grade_level,
+                'parent' => $s->studentProfile?->parent?->name,
+                'session_type' => $s->session_type,
+                'location' => $s->location_type,
                 'tutor_id' => $s->tutor_id,
                 'tutor' => $s->tutor?->name,
+                // For the details pop-up's Mark paid / Confirm buttons.
+                'payment' => $s->payment ? [
+                    'id' => $s->payment->id,
+                    'amount' => (float) $s->payment->amount,
+                    'status' => $s->payment->status,
+                ] : null,
             ])
             ->values();
 

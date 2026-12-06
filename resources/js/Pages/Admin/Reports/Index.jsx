@@ -1,8 +1,8 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import Icon from '@/Components/Icon';
 import { Head, Link, router } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
-
-const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
+import { useState } from 'react';
+import { Card as BaseCard, PAGE, PageHeader, Segmented, useWidth } from '../Partials/AdminUi';
 
 // HKAT brand colors (see tailwind.config.js).
 const C = {
@@ -17,52 +17,40 @@ const C = {
 };
 const SERIES_COLORS = { onsite: C.darkteal, home: C.sage, online: C.teal, online_1on1: C.butter };
 const RANGES = [[6, 'Last 6 months'], [3, 'Last 3 months'], [1, 'This month']];
+const ATTENDED = '#8EDDDD';
+const MISSED = '#F4A6A6';
 
 const peso = (v) => '₱' + Math.round(Number(v) || 0).toLocaleString('en-PH');
 const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
-function Card({ title, subtitle, tint = 'bg-[#EAF1D1]', wide = false, children }) {
-    return (
-        <section className={'overflow-hidden rounded-3xl border-[1.5px] border-black bg-white ' + (wide ? 'lg:col-span-2' : '')}>
-            <div className={'border-b-[1.5px] border-black px-6 py-4 ' + tint}>
-                <h3 className="text-2xl" style={FONT_HEAD}>{title}</h3>
-                {subtitle && <p className="text-sm text-gray-700">{subtitle}</p>}
-            </div>
-            <div className="px-6 py-5">{children}</div>
-        </section>
-    );
+function Card({ wide = false, ...props }) {
+    return <BaseCard className={wide ? 'lg:col-span-2' : ''} {...props} />;
 }
 
 function Empty({ children }) {
     return <p className="py-6 text-center text-gray-600">{children}</p>;
 }
 
-function Kpi({ label, value, note }) {
+function Kpi({ icon, label, value, note }) {
     return (
-        <div className="rounded-3xl border-[1.5px] border-black bg-white px-5 py-4">
-            <div className="text-sm text-gray-600">{label}</div>
-            <div className="whitespace-nowrap text-3xl font-semibold leading-tight">{value}</div>
-            <div className="text-sm text-gray-600">{note}</div>
+        <div className="flex items-start gap-3 rounded-3xl border-[1.5px] border-black bg-white px-4 py-4 sm:px-5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#EAF1D1] text-[#006B6B]">
+                <Icon name={icon} className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+                <div className="text-xs font-semibold uppercase tracking-wide text-gray-700">{label}</div>
+                <div className="whitespace-nowrap font-display text-2xl font-bold leading-tight sm:text-3xl">{value}</div>
+                <div className="text-sm text-gray-600">{note}</div>
+            </div>
         </div>
     );
-}
-
-function useWidth() {
-    const ref = useRef(null);
-    const [width, setWidth] = useState(0);
-    useEffect(() => {
-        if (!ref.current) return undefined;
-        const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-        observer.observe(ref.current);
-        return () => observer.disconnect();
-    }, []);
-    return [ref, width];
 }
 
 function RevenueChart({ revenue }) {
     const [ref, W] = useWidth();
     const [hidden, setHidden] = useState(() => new Set());
     const [hover, setHover] = useState(null);
+    const shown = hover ?? revenue.labels.length - 1;
     const H = W < 520 ? 240 : 300;
     const series = revenue.series.filter((s) => !hidden.has(s.key));
     const totals = revenue.labels.map((_, i) => series.reduce((a, s) => a + s.values[i], 0));
@@ -91,7 +79,7 @@ function RevenueChart({ revenue }) {
         <div>
             <div ref={ref} className="relative" style={{ height: H }} onMouseLeave={() => setHover(null)}>
                 {W > 0 && (
-                    <svg width={W} height={H} role="img" aria-label="Monthly revenue by service type">
+                    <svg width={W} height={H} role="img" aria-label="Monthly revenue by how sessions were held">
                         {ticks.map((v) => (
                             <g key={v}>
                                 <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={C.track} />
@@ -102,8 +90,8 @@ function RevenueChart({ revenue }) {
                             const cx = L + slot * (i + 0.5);
                             let acc = 0;
                             return (
-                                <g key={label + i} onMouseEnter={() => setHover(i)}>
-                                    <rect x={cx - slot / 2} y={T} width={slot} height={H - T - B} fill={hover === i ? '#F4F8F8' : 'transparent'} />
+                                <g key={label + i} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} className="cursor-pointer">
+                                    <rect x={cx - slot / 2} y={T} width={slot} height={H - T - B} fill={shown === i ? '#F4F8F8' : 'transparent'} />
                                     {series.map((s) => {
                                         const v = s.values[i];
                                         if (!v) return null;
@@ -119,16 +107,19 @@ function RevenueChart({ revenue }) {
                         })}
                     </svg>
                 )}
-                {hover !== null && (
-                    <div className="pointer-events-none absolute top-0 rounded-xl border-[1.5px] border-black bg-white px-3 py-2 text-sm shadow-sm" style={{ left: Math.min(L + slot * (hover + 0.5) + 12, Math.max(0, W - 200)) }}>
-                        <div className="font-semibold">{revenue.labels[hover]}</div>
-                        {series.map((s) => (
-                            <div key={s.key} className="flex items-center gap-2 whitespace-nowrap">
-                                <span className="inline-block h-3 w-3 rounded-sm" style={{ background: SERIES_COLORS[s.key] }} />{s.name}: {peso(s.values[hover])}
-                            </div>
-                        ))}
-                    </div>
-                )}
+            </div>
+            <div className="mt-2 rounded-2xl border border-black/15 bg-[#F7FAF0] px-3 py-2 text-sm">
+                <div className="flex items-baseline justify-between gap-2 font-semibold">
+                    <span>{revenue.labels[shown]}</span><span>{peso(totals[shown] || 0)}</span>
+                </div>
+                <div className="mt-1 grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2">
+                    {series.map((s) => (
+                        <span key={s.key} className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-sm" style={{ background: SERIES_COLORS[s.key] }} />{s.name}</span>
+                            <span className="tabular-nums">{peso(s.values[shown])}</span>
+                        </span>
+                    ))}
+                </div>
             </div>
             <div className="mt-2 flex flex-wrap gap-x-4">
                 {revenue.series.map((s) => (
@@ -180,7 +171,30 @@ function Collection({ collection }) {
             {collection.owing.length === 0 ? (
                 <Empty>Everyone is paid up.</Empty>
             ) : (
-                <div className="overflow-x-auto">
+                <>
+                <ul className="space-y-3 md:hidden">
+                    {collection.owing.map((o) => (
+                        <li key={o.student_id} className="rounded-2xl border-[1.5px] border-black/15 bg-white p-4">
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <div className="truncate font-semibold">{o.parent || '-'}</div>
+                                    <div className="truncate text-sm text-gray-600">{o.student}</div>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                    <div className="font-semibold tabular-nums">{peso(o.amount)}</div>
+                                    <div className="text-xs text-gray-600">{o.count} unpaid</div>
+                                </div>
+                            </div>
+                            <div className="mt-3 flex items-center justify-between gap-3">
+                                <span className={'whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs ' + ageChip(o.days)}>Oldest {o.days} {o.days === 1 ? 'day' : 'days'}</span>
+                                <Link href={route('admin.sessions.index', { student: o.student_id })} className="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-xl border-[1.5px] border-[#006B6B] px-3 text-sm font-semibold text-[#006B6B] hover:bg-[#006B6B] hover:text-white">
+                                    View sessions
+                                </Link>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+                <div className="hidden overflow-x-auto md:block">
                     <table className="w-full min-w-[440px] text-left">
                         <thead className="border-b-[1.5px] border-black text-xs text-gray-600">
                             <tr><th className="py-2 pr-2 font-medium">Parent · student</th><th className="px-2 py-2 text-right font-medium">Unpaid</th><th className="px-2 py-2 text-right font-medium">Amount</th><th className="px-2 py-2 font-medium">Oldest</th><th /></tr>
@@ -202,6 +216,7 @@ function Collection({ collection }) {
                         </tbody>
                     </table>
                 </div>
+                </>
             )}
         </>
     );
@@ -247,7 +262,42 @@ function TutorTable({ tutors }) {
     const pick = (key) => setSort((s) => ({ key, dir: s.key === key ? -s.dir : key === 'name' ? 1 : -1 }));
 
     return (
-        <div className="overflow-x-auto">
+        <div>
+            <div className="mb-3 flex items-center gap-2 md:hidden">
+                <label htmlFor="tutor-sort" className="text-sm text-gray-600">Sort by</label>
+                <select
+                    id="tutor-sort"
+                    value={sort.key}
+                    onChange={(e) => pick(e.target.value)}
+                    className="min-h-[40px] flex-1 rounded-xl border-[1.5px] border-black/20 bg-white py-1.5 text-sm focus:border-[#006B6B] focus:ring-[#006B6B]"
+                >
+                    {TUTOR_COLUMNS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+            </div>
+            <ul className="space-y-3 md:hidden">
+                {rows.map((t) => (
+                    <li key={t.id} className="rounded-2xl border-[1.5px] border-black/15 bg-white p-4">
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 truncate font-semibold">{t.name}</div>
+                            <div className="shrink-0 text-sm tabular-nums">{t.rating !== null ? t.rating.toFixed(1) + ' ★' : <span className="text-gray-500">No reviews</span>}</div>
+                        </div>
+                        <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+                            {[['Completed', t.sessions], ['Hours', t.hours], ['Upcoming', t.upcoming]].map(([label, value]) => (
+                                <div key={label} className="rounded-xl bg-[#EAF1D1]/70 px-2 py-2">
+                                    <dt className="text-[11px] text-gray-600">{label}</dt>
+                                    <dd className="font-semibold tabular-nums">{value}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                        <div className="mt-3 flex items-center justify-between gap-3 text-sm">
+                            <span className="text-gray-600">Revenue <b className="text-gray-900 tabular-nums">{peso(t.revenue)}</b></span>
+                            <span className="text-gray-600">Owed <b className="text-gray-900 tabular-nums">{t.owner ? 'Owner' : peso(t.owed)}</b></span>
+                        </div>
+                        <div className="mt-3"><Bar value={t.hours} max={maxLoad} color={t.hours / maxLoad > 0.85 && t.hours > 0 ? C.coral : C.teal} height="h-2" /></div>
+                    </li>
+                ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[760px] text-left">
                 <thead className="border-b-[1.5px] border-black text-xs text-gray-600">
                     <tr>
@@ -276,6 +326,7 @@ function TutorTable({ tutors }) {
                     ))}
                 </tbody>
             </table>
+            </div>
             <p className="mt-3 text-sm text-gray-600">Completed, hours and revenue are for this period. Payout owed is everything not paid out yet, same as the Payroll page.</p>
         </div>
     );
@@ -297,52 +348,111 @@ function Subjects({ subjects }) {
     );
 }
 
-export default function Index({ range = 6, period, revenue, collection, status, tutors = [], subjects = [] }) {
+// Held vs cancelled sessions per week. Drawn at real width, values listed below so phones can read them.
+function AttendanceChart({ attendance }) {
+    const [ref, W] = useWidth();
+    const weeks = attendance.weeks || [];
+    const [active, setActive] = useState(null);
+    const shown = active ?? weeks.length - 1;
+    const H = W < 480 ? 200 : 240;
+    const L = 32;
+    const R = 8;
+    const T = 12;
+    const B = 28;
+    const innerH = H - T - B;
+    const max = Math.max(4, ...weeks.map((w) => w.attended + w.missed));
+    const step = Math.max(1, Math.ceil(max / 4));
+    const top = step * 4;
+    const slot = W > 0 ? (W - L - R) / Math.max(weeks.length, 1) : 0;
+    const bw = Math.min(56, slot * 0.55);
+    const y = (v) => T + innerH - (v / top) * innerH;
+    const current = weeks[shown];
+
+    if (attendance.rate === null || attendance.rate === undefined) {
+        return <Empty>No completed or cancelled sessions in the last 5 weeks yet.</Empty>;
+    }
+
+    return (
+        <div>
+            <div ref={ref} style={{ height: H }} onMouseLeave={() => setActive(null)}>
+                {W > 0 && (
+                    <svg width={W} height={H} role="img" aria-label="Sessions attended and missed per week">
+                        {[0, 1, 2, 3, 4].map((i) => (
+                            <g key={i}>
+                                <line x1={L} x2={W - R} y1={y(i * step)} y2={y(i * step)} stroke={C.track} />
+                                <text x={L - 6} y={y(i * step) + 4} textAnchor="end" fontSize="11" fill="#5b6664">{i * step}</text>
+                            </g>
+                        ))}
+                        {weeks.map((w, i) => {
+                            const cx = L + slot * (i + 0.5);
+                            return (
+                                <g key={w.label} onMouseEnter={() => setActive(i)} onClick={() => setActive(i)} className="cursor-pointer">
+                                    <rect x={cx - slot / 2} y={T} width={slot} height={innerH} fill={shown === i ? '#F4F8F8' : 'transparent'} />
+                                    <rect x={cx - bw / 2} y={y(w.attended)} width={bw} height={y(0) - y(w.attended)} fill={ATTENDED} stroke="#222" strokeWidth="0.8" />
+                                    <rect x={cx - bw / 2} y={y(w.attended + w.missed)} width={bw} height={y(w.attended) - y(w.attended + w.missed)} fill={MISSED} stroke="#222" strokeWidth="0.8" />
+                                    <text x={cx} y={H - 9} textAnchor="middle" fontSize="12" fill="#141a19" fontWeight={shown === i ? 700 : 400}>{w.label}</text>
+                                </g>
+                            );
+                        })}
+                    </svg>
+                )}
+            </div>
+            {current && (
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 rounded-2xl border border-black/15 bg-[#F7FAF0] px-3 py-2 text-sm">
+                    <span className="font-semibold">Week of {current.label}</span>
+                    <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-sm border border-black/40" style={{ background: ATTENDED }} />Attended {current.attended}</span>
+                    <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-sm border border-black/40" style={{ background: MISSED }} />Missed {current.missed}</span>
+                </p>
+            )}
+            <p className="mt-3 text-sm text-gray-700">
+                Attendance is <strong>{attendance.rate}%</strong> over 5 weeks. Missed means cancelled sessions.
+                {attendance.topMissed && attendance.topMissed.count > 0 ? ' Most cancelled: ' + attendance.topMissed.name + ' (' + attendance.topMissed.count + ').' : ''}
+            </p>
+        </div>
+    );
+}
+
+export default function Index({ range = 6, period, revenue, collection, status, attendance = { weeks: [], rate: null }, tutors = [], subjects = [] }) {
     const totalRevenue = revenue.series.reduce((a, s) => a + s.values.reduce((x, y) => x + y, 0), 0);
     const monthTotal = (i) => revenue.series.reduce((a, s) => a + (s.values[i] || 0), 0);
     const n = revenue.labels.length;
     const change = n > 1 && monthTotal(n - 2) > 0 ? Math.round(((monthTotal(n - 1) - monthTotal(n - 2)) / monthTotal(n - 2)) * 100) : null;
+    const periodText = period.from === period.to ? period.to : period.from + ' to ' + period.to;
 
-    const setRange = (value) => router.get(route('admin.reports.index'), { range: value }, { preserveScroll: true, preserveState: true, replace: true });
+    const setRange = (value) => router.get(route('admin.reports.index'), { range: Number(value) }, { preserveScroll: true, preserveState: true, replace: true });
 
     return (
-        <AuthenticatedLayout
-            header={
-                <div>
-                    <h1 className="text-3xl font-bold text-gray-900" style={FONT_HEAD}>Reports</h1>
-                    <p className="text-lg text-gray-800">{period.from === period.to ? period.to : period.from + ' to ' + period.to}</p>
-                </div>
-            }
-        >
+        <AuthenticatedLayout header={<PageHeader title="Reports" subtitle={periodText} />}>
             <Head title="Reports" />
 
-            <div className="space-y-5 px-6 pb-12 pt-6 sm:px-8">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Date range">
-                    {RANGES.map(([value, label]) => (
-                        <button key={value} type="button" onClick={() => setRange(value)} aria-pressed={range === value}
-                            className={'rounded-xl border-[1.5px] border-black px-4 py-2 text-sm font-medium ' + (range === value ? 'bg-[#B3DFDF]' : 'bg-white hover:bg-gray-50')}>
-                            {label}
-                        </button>
-                    ))}
+            <div className={PAGE}>
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <Segmented label="Date range" value={String(range)} onChange={setRange} options={RANGES.map(([value, label]) => [String(value), label])} />
+
+                    <div className="flex flex-wrap gap-2" aria-label="Downloads">
+                        {/* plain links: these are file downloads, not Inertia pages */}
+                        <a href={route('admin.exports.sessions', { range })} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border-[1.5px] border-black bg-white px-3.5 text-sm font-semibold hover:bg-gray-50">
+                            <Icon name="download" className="h-4 w-4" strokeWidth={2} />Sessions CSV
+                        </a>
+                        <a href={route('admin.exports.payments', { range })} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border-[1.5px] border-black bg-white px-3.5 text-sm font-semibold hover:bg-gray-50">
+                            <Icon name="download" className="h-4 w-4" strokeWidth={2} />Payments CSV
+                        </a>
+                        <a href={route('admin.backup.database')} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border-[1.5px] border-transparent bg-[#006B6B] px-3.5 text-sm font-semibold text-white hover:bg-[#005555]">
+                            <Icon name="database" className="h-4 w-4" strokeWidth={2} />Full backup (.sql)
+                        </a>
+                    </div>
+                </div>
+                <p className="-mt-2 text-xs text-gray-600">CSV exports cover sessions dated {periodText}. The backup always has everything.</p>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+                    <Kpi icon="wallet" label="Revenue collected" value={peso(totalRevenue)} note={change === null ? 'Paid in this period' : (change >= 0 ? '▲ ' : '▼ ') + Math.abs(change) + '% this month vs last'} />
+                    <Kpi icon="receipt" label="Collection rate" value={collection.billed > 0 ? pct(collection.paid, collection.billed) + '%' : '-'} note={peso(Math.max(0, collection.billed - collection.paid)) + ' unpaid this period'} />
+                    <Kpi icon="checkCircle" label="Sessions completed" value={status.completed} note={pct(status.completed, status.booked) + '% of ' + status.booked + ' booked'} />
+                    <Kpi icon="close" label="Cancelled" value={pct(status.cancelled, status.booked) + '%'} note={status.cancelled + ' of ' + status.booked + ' booked'} />
                 </div>
 
-                <div className="flex flex-wrap gap-2" aria-label="Downloads">
-                    <a href={route('admin.exports.sessions')} className="rounded-xl border-[1.5px] border-black bg-white px-4 py-2 text-sm font-medium hover:bg-gray-50">Export sessions (CSV)</a>
-                    <a href={route('admin.exports.payments')} className="rounded-xl border-[1.5px] border-black bg-white px-4 py-2 text-sm font-medium hover:bg-gray-50">Export payments (CSV)</a>
-                    <a href={route('admin.backup.database')} className="rounded-xl border-[1.5px] border-[#006B6B] bg-[#006B6B] px-4 py-2 text-sm font-semibold text-white hover:opacity-90">Download database backup (.sql)</a>
-                </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <Kpi label="Revenue collected" value={peso(totalRevenue)} note={change === null ? 'Paid in this period' : (change >= 0 ? '▲ ' : '▼ ') + Math.abs(change) + '% this month vs last'} />
-                    <Kpi label="Collection rate" value={collection.billed > 0 ? pct(collection.paid, collection.billed) + '%' : '-'} note={peso(Math.max(0, collection.billed - collection.paid)) + ' unpaid this period'} />
-                    <Kpi label="Sessions completed" value={status.completed} note={pct(status.completed, status.booked) + '% of ' + status.booked + ' booked'} />
-                    <Kpi label="Cancelled" value={pct(status.cancelled, status.booked) + '%'} note={status.cancelled + ' of ' + status.booked + ' booked'} />
-                </div>
-
-                <div className="grid gap-5 lg:grid-cols-2">
-                    <Card wide title="Revenue trend by service type" subtitle="Paid amounts per month, split by how the session was held">
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                    <Card wide title="Revenue by how sessions were held" subtitle="Paid amounts per month (refunds left out): on-site, home, online class, online 1-on-1. Tap a bar for its numbers.">
                         {totalRevenue > 0 ? <RevenueChart revenue={revenue} /> : <Empty>No payments collected in this period yet.</Empty>}
                     </Card>
 
@@ -354,12 +464,16 @@ export default function Index({ range = 6, period, revenue, collection, status, 
                         <StatusFlow status={status} />
                     </Card>
 
-                    <Card wide title="Tutor workload" subtitle="Click a column to sort. Workload feeds the auto-assign score.">
-                        <TutorTable tutors={tutors} />
+                    <Card title="Attendance" subtitle="Sessions held vs cancelled, last 5 weeks">
+                        <AttendanceChart attendance={attendance} />
                     </Card>
 
-                    <Card wide title="Top subjects" subtitle="Completed sessions per subject in this period">
+                    <Card title="Top subjects" subtitle="Completed sessions per subject in this period">
                         <Subjects subjects={subjects} />
+                    </Card>
+
+                    <Card wide title="Tutor workload" subtitle="Tap a column to sort. Workload feeds the auto-assign score.">
+                        <TutorTable tutors={tutors} />
                     </Card>
                 </div>
             </div>

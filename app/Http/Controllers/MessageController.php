@@ -41,7 +41,7 @@ class MessageController extends Controller
     {
         $user = $request->user();
 
-        if ($user->role !== 'parent') {
+        if (! in_array($user->role, ['parent', 'tutor'], true)) {
             abort(403);
         }
 
@@ -49,16 +49,26 @@ class MessageController extends Controller
             'session_id' => ['required', 'exists:tutoring_sessions,id'],
         ]);
 
-        $session = TutoringSession::whereKey($validated['session_id'])
-            ->whereHas('studentProfile', function ($query) use ($user) {
-                $query->where('parent_id', $user->id);
-            })
+        // A parent starts a chat about their child's session; a tutor about a session they teach.
+        $session = TutoringSession::with('studentProfile:id,parent_id')
+            ->whereKey($validated['session_id'])
+            ->when(
+                $user->role === 'parent',
+                fn ($query) => $query->whereHas('studentProfile', fn ($q) => $q->where('parent_id', $user->id)),
+                fn ($query) => $query->where('tutor_id', $user->id),
+            )
             ->firstOrFail();
+
+        $parentId = $session->studentProfile?->parent_id;
+
+        if (! $parentId || ! $session->tutor_id) {
+            abort(404);
+        }
 
         $conversation = Conversation::firstOrCreate([
             'session_id' => $session->id,
         ], [
-            'parent_id' => $user->id,
+            'parent_id' => $parentId,
             'tutor_id' => $session->tutor_id,
         ]);
 

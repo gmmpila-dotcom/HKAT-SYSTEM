@@ -1,7 +1,18 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500;1,600;1,700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* HKAT type: Playfair Display for headings, Lora for public-page body text. */
+.font-display { font-family: 'Playfair Display', Georgia, serif; }
+.font-body { font-family: 'Lora', Georgia, serif; }
+
+html { scroll-behavior: smooth; }
+/* Anchor links on the landing page land below the sticky top bar. */
+section[id] { scroll-margin-top: 5rem; }
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+}
 
 /* The item a notification points to: a gold outline that fades after a few seconds. */
 .hkat-focus {
@@ -17,4 +28,29 @@
 
 @media (prefers-reduced-motion: reduce) {
     .hkat-focus { animation: none; }
+}
+
+/* Landing hero: the info cards beside the photo bob up and down slowly. */
+.hkat-float { animation: hkat-float 6s ease-in-out infinite; }
+.hkat-float-late { animation: hkat-float 6s ease-in-out 3s infinite; }
+
+@keyframes hkat-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hkat-float, .hkat-float-late { animation: none; }
+}
+
+/* Notification drawer slides in from the right. */
+.hkat-drawer { animation: hkat-drawer-in 0.22s ease-out; }
+
+@keyframes hkat-drawer-in {
+    from { transform: translateX(24px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hkat-drawer { animation: none; }
 }

@@ -1,14 +1,12 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import Button from '@/Components/Button';
+import Icon from '@/Components/Icon';
 import WrapUpPanel from '@/Components/WrapUpPanel';
-import { Head, Link } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { fmtTime, initials } from '@/utils/format';
+import { Head, router } from '@inertiajs/react';
+import { useMemo, useRef, useState } from 'react';
 
-const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const DOT = ' · ';
-
-function initials(name) {
-    return (name || '?').split(' ').map((part) => part.charAt(0)).slice(0, 2).join('').toUpperCase();
-}
 
 function day(iso, withWeekday = true) {
     if (!iso) return '-';
@@ -16,11 +14,8 @@ function day(iso, withWeekday = true) {
     return new Date(y, m - 1, d).toLocaleDateString('en-US', withWeekday ? { weekday: 'short', month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric' });
 }
 
-function time(value) {
-    if (!value) return '';
-    const [h, m] = value.split(':').map(Number);
-    return (h % 12 === 0 ? 12 : h % 12) + ':' + String(m).padStart(2, '0') + ' ' + (h >= 12 ? 'PM' : 'AM');
-}
+const time = fmtTime;
+
 
 function num(value) {
     return Number.isInteger(value) ? value : value.toFixed(1);
@@ -86,7 +81,7 @@ function Stat({ label, value }) {
     return (
         <div className="rounded-2xl border border-[#8FB27A] bg-[#EAF1D1] px-4 py-3">
             <div className="text-sm text-[#3d4a33]">{label}</div>
-            <div className="text-2xl font-semibold text-[#006B6B]" style={FONT_HEAD}>{value}</div>
+            <div className="font-display text-2xl font-semibold text-[#006B6B]">{value}</div>
         </div>
     );
 }
@@ -106,14 +101,14 @@ function NoteBadge({ session }) {
 function SubjectCard({ card, onWrap }) {
     return (
         <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-white">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/20 bg-[#B3DFDF] px-6 py-3">
-                <h3 className="text-2xl" style={FONT_HEAD}>{card.subject}</h3>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/20 bg-[#B3DFDF] px-5 py-3 sm:px-6">
+                <h3 className="font-display text-xl font-semibold sm:text-2xl">{card.subject}</h3>
                 <span className="text-sm text-gray-800">
                     {card.sessions} {card.sessions === 1 ? 'session' : 'sessions'}{DOT}{num(card.hours)} hrs{DOT}last {day(card.last, false)}
                 </span>
             </div>
 
-            <div className="space-y-4 px-6 py-4">
+            <div className="space-y-4 px-5 py-4 sm:px-6">
                 <div>
                     <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
                         <span className="text-sm font-semibold uppercase tracking-wide text-[#006B6B]">Your latest note</span>
@@ -139,16 +134,12 @@ function SubjectCard({ card, onWrap }) {
                     <div className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-700">Recent sessions</div>
                     <ul className="divide-y divide-black/10 rounded-2xl border border-black/15">
                         {card.history.map((session) => (
-                            <li key={session.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 py-2.5">
+                            <li key={session.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
                                 <span className="truncate">{day(session.session_date)}{DOT}{time(session.start_time)}</span>
                                 <NoteBadge session={session} />
-                                <button
-                                    type="button"
-                                    onClick={() => onWrap(session)}
-                                    className="rounded-full border border-black bg-white px-3 py-1 text-sm hover:bg-gray-50"
-                                >
+                                <Button size="sm" variant="secondary" onClick={() => onWrap(session)} aria-label={(session.progress_note || session.photos.length ? 'Edit note for ' : 'Add note for ') + day(session.session_date)}>
                                     {session.progress_note || session.photos.length ? 'Edit' : 'Add'}
-                                </button>
+                                </Button>
                             </li>
                         ))}
                     </ul>
@@ -158,28 +149,40 @@ function SubjectCard({ card, onWrap }) {
     );
 }
 
-function StudentDetail({ student, onWrap }) {
+// Opens the chat with this student's parent, or starts one about their latest session.
+function MessageParent({ student }) {
+    const [busy, setBusy] = useState(false);
+
+    if (student.conversationId) {
+        return <Button variant="secondary" icon="chat" href={route('messages.show', student.conversationId)}>Message parent</Button>;
+    }
+    if (!student.chatSessionId) return null;
+
+    const start = () => {
+        setBusy(true);
+        router.post(route('messages.store'), { session_id: student.chatSessionId }, { onFinish: () => setBusy(false) });
+    };
+
+    return <Button variant="secondary" icon="chat" onClick={start} busy={busy} busyLabel="Opening...">Message parent</Button>;
+}
+
+function StudentDetail({ student, onWrap, detailRef }) {
     return (
-        <div className="min-w-0 flex-[999_1_600px] space-y-5">
-            <section className="flex flex-wrap items-center gap-4 rounded-3xl border-[1.5px] border-black bg-[#B3DFDF] px-6 py-5">
+        <div ref={detailRef} className="min-w-0 flex-[999_1_600px] scroll-mt-24 space-y-5">
+            <section className="flex flex-wrap items-center gap-4 rounded-3xl border-[1.5px] border-black bg-[#B3DFDF] px-5 py-5 sm:px-6">
                 <Avatar name={student.name} size="h-16 w-16 text-xl" />
                 <div className="min-w-0 flex-1">
-                    <h2 className="text-3xl" style={FONT_HEAD}>{student.name}</h2>
+                    <h2 className="font-display text-2xl font-bold sm:text-3xl">{student.name}</h2>
                     <p>{student.grade}{DOT}Parent: {student.parent.name || '-'}{student.parent.phone ? DOT + student.parent.phone : ''}</p>
                     <p className="text-gray-800">
                         {student.next ? 'Next session: ' + day(student.next.date) + DOT + time(student.next.start) + DOT + student.next.subject : 'No upcoming session'}
                     </p>
                 </div>
-                <Link
-                    href={student.conversationId ? route('messages.show', student.conversationId) : route('messages.index')}
-                    className="rounded-full border border-black bg-white px-4 py-2 hover:bg-gray-50"
-                >
-                    Message parent
-                </Link>
+                <MessageParent student={student} />
             </section>
 
             {student.notesForTutors && (
-                <section className="rounded-3xl border border-[#d9c27a] bg-[#FFF8DC] px-6 py-4">
+                <section className="rounded-3xl border border-[#d9c27a] bg-[#FFF8DC] px-5 py-4 sm:px-6">
                     <div className="text-sm font-bold uppercase tracking-wide text-[#6B4E00]">From {student.name}&rsquo;s parent</div>
                     <p className="mt-1 whitespace-pre-line text-lg leading-relaxed">{student.notesForTutors}</p>
                 </section>
@@ -193,20 +196,14 @@ function StudentDetail({ student, onWrap }) {
             </div>
 
             {student.needsNote.length > 0 && (
-                <section className="rounded-3xl border-[1.5px] border-black bg-[#FFF8DC] px-6 py-4">
+                <section className="rounded-3xl border-[1.5px] border-black bg-[#FFF8DC] px-5 py-4 sm:px-6">
                     <h3 className="text-lg font-semibold">Needs a note ({student.needsNote.length})</h3>
                     <p className="text-sm text-gray-700">The parent sees your note and photos on their Progress page.</p>
                     <ul className="mt-3 space-y-2">
                         {student.needsNote.map((session) => (
                             <li key={session.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-black/20 bg-white px-4 py-2.5">
                                 <span><span className="font-semibold">{session.subject}</span>{DOT}{day(session.session_date)}{DOT}{time(session.start_time)}</span>
-                                <button
-                                    type="button"
-                                    onClick={() => onWrap(session)}
-                                    className="rounded-full border border-[#006B6B] bg-[#006B6B] px-4 py-1.5 text-sm font-semibold text-white hover:bg-[#005555]"
-                                >
-                                    Add note &amp; photos
-                                </button>
+                                <Button size="sm" icon="camera" onClick={() => onWrap(session)}>Add note &amp; photos</Button>
                             </li>
                         ))}
                     </ul>
@@ -214,8 +211,8 @@ function StudentDetail({ student, onWrap }) {
             )}
 
             {student.subjectCards.length === 0 ? (
-                <section className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] px-6 py-5">
-                    <h3 className="text-2xl" style={FONT_HEAD}>No finished sessions yet</h3>
+                <section className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] px-5 py-5 sm:px-6">
+                    <h3 className="font-display text-xl font-semibold sm:text-2xl">No finished sessions yet</h3>
                     <p className="text-gray-800">After your first session with {student.name}, your notes and photos show up here.</p>
                 </section>
             ) : (
@@ -223,7 +220,7 @@ function StudentDetail({ student, onWrap }) {
             )}
 
             {student.earlierNotes.length > 0 && (
-                <section className="rounded-3xl border border-black/25 px-6 py-4">
+                <section className="rounded-3xl border border-black/25 px-5 py-4 sm:px-6">
                     <h3 className="font-semibold">Earlier notes</h3>
                     <p className="text-sm text-gray-600">Written before notes were tied to a session. Read-only.</p>
                     <ul className="mt-2 space-y-2">
@@ -250,12 +247,23 @@ export default function Index({ students = [], needsTotal = 0 }) {
         return active.subjectCards.flatMap((c) => c.history).concat(active.needsNote).find((s) => s.id === wrapId) || null;
     }, [wrapId, active]);
 
+    // When the list and details are stacked (phones, small tablets), jump to the details.
+    const detailRef = useRef(null);
+    const pick = (id) => {
+        setActiveId(id);
+        const el = detailRef.current;
+        if (el && el.getBoundingClientRect().top > window.innerHeight * 0.6) {
+            const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+            requestAnimationFrame(() => el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
+        }
+    };
+
     return (
         <AuthenticatedLayout
             header={
                 <div>
-                    <h1 className="text-3xl font-bold text-gray-900" style={FONT_HEAD}>My students</h1>
-                    <p className="text-lg text-gray-800">
+                    <h1 className="font-display text-2xl font-bold text-gray-900">My students</h1>
+                    <p className="text-gray-700">
                         {students.length} {students.length === 1 ? 'student' : 'students'}
                         {needsTotal > 0 ? DOT + needsTotal + (needsTotal === 1 ? ' session needs' : ' sessions need') + ' a note' : ''}
                     </p>
@@ -264,15 +272,16 @@ export default function Index({ students = [], needsTotal = 0 }) {
         >
             <Head title="My Students" />
 
-            <div className="px-6 pb-12 pt-6 sm:px-8">
+            <div className="px-4 pb-12 pt-4 sm:px-6 lg:px-8">
                 {students.length === 0 ? (
-                    <div className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-6">
+                    <div className="flex items-center gap-3 rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-6">
+                        <Icon name="users" className="h-6 w-6 shrink-0 text-[#006B6B]" />
                         You have no students yet. Once a parent books a session with you, they appear here.
                     </div>
                 ) : (
                     <div className="flex flex-wrap items-start gap-6">
-                        <StudentList students={students} activeId={active.id} onPick={setActiveId} />
-                        <StudentDetail student={active} onWrap={(session) => setWrapId(session.id)} />
+                        <StudentList students={students} activeId={active.id} onPick={pick} />
+                        <StudentDetail student={active} detailRef={detailRef} onWrap={(session) => setWrapId(session.id)} />
                     </div>
                 )}
             </div>

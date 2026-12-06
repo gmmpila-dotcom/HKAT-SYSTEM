@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\StudentProfile;
-use App\Models\TutorProfile;
 use App\Models\TutoringSession;
+use App\Models\TutorProfile;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -57,15 +57,23 @@ class DashboardController extends Controller
             ->whereDate('session_date', '>=', $weekStart)
             ->whereDate('session_date', '<=', $weekEnd);
 
+        // Same meaning of "current" as the Students page: an upcoming session, or one in the last 30 days.
+        $activeSince = $now->copy()->subDays(StudentController::CURRENT_WINDOW_DAYS)->toDateString();
+
         $stats = [
+            // Refunded money went back to the parent, so it isn't revenue (same as Payments and Reports).
             'revenueMonth' => (float) Payment::where('status', 'paid')
+                ->whereNull('refunded_at')
                 ->whereBetween('paid_at', [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()])
                 ->sum('amount'),
             // Unpaid bookings that were cancelled aren't owed anymore.
             'pendingAmount' => (float) Payment::where('status', 'pending')
                 ->whereHas('session', fn ($q) => $q->where('status', '!=', 'cancelled'))
                 ->sum('amount'),
-            'activeStudents' => StudentProfile::count(),
+            'activeStudents' => StudentProfile::whereHas('sessions', fn ($q) => $q
+                ->where('status', '!=', 'cancelled')
+                ->whereDate('session_date', '>=', $activeSince))->count(),
+            'totalStudents' => StudentProfile::count(),
             'newStudents' => StudentProfile::where('created_at', '>=', $now->copy()->startOfMonth())->count(),
             'activeTutors' => TutorProfile::where('is_verified', true)->count(),
             'awaitingTutors' => TutorProfile::where('is_verified', false)->count(),
