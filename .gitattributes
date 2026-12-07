@@ -9,12 +9,3 @@
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore
-
-# Left out of the submission ZIP made with: git archive --format=zip -o GroupName_ProjectTitle.zip HEAD
-# (AI-assistant settings and old working notes, not part of the app)
-/.claude export-ignore
-/AGENTS.md export-ignore
-/Read.md export-ignore
-/boost.json export-ignore
-/.mcp.json export-ignore
-/RESKIN_PROGRESS.md export-ignore

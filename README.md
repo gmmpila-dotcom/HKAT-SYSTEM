@@ -5,6 +5,30 @@ Parents book and pay for their children's tutoring and arts sessions, tutors run
 (on-site or online), and the admin confirms sessions, assigns tutors, records payments, pays
 tutors and reads reports.
 
+## Features
+
+**Parents**
+- Book tutoring or art sessions: pick a child, subject, length, place (on-site, home, online) and a free tutor; prices follow the rate card
+- Pay (GCash, BPI or cash), add a tip, download receipts, and cancel a booking while it is still unpaid
+- Follow each child's progress: tutor notes per subject, milestones and a private photo gallery
+- Manage children (grade, birthdate, notes for tutors), message tutors, and review finished sessions
+
+**Tutors**
+- Dashboard of today's and upcoming sessions; start and end sessions, or run them online (Jitsi Meet)
+- Write a wrap-up note and upload photos after each session
+- My Students: every student with their history, notes and photos
+- Profile: bio, subjects, weekly availability, certifications and experience, portfolio
+
+**Admin**
+- Dashboard with revenue, students, tutors and this week's sessions
+- Confirm, complete or cancel sessions; smart auto-assign ranks free tutors by subject, availability, workload and history with the child
+- Payments (mark paid, record cash, refunds), rate cards, payroll for tutors, weekly schedule
+- Reports with charts, CSV exports and a full `.sql` database backup
+
+**Everyone**
+- Notifications that open the exact session or payment, messaging with photos and read receipts,
+  confirmations before risky actions, and a layout that works on phones
+
 ## Built with
 
 - **Database:** SQLite (one file: `database/database.sqlite`), schema in Laravel migrations
@@ -29,6 +53,19 @@ php artisan serve
 ```
 
 Then open http://127.0.0.1:8000.
+
+## Project structure
+
+| Folder | What is in it |
+|---|---|
+| `app/Http/Controllers/` | Request handling, split into `Admin/`, `Parent/` and `Tutor/` |
+| `app/Models/` | Eloquent models: User, StudentProfile, TutorProfile, TutoringSession, Payment, Review, ProgressNote, SessionPhoto, Conversation, Message, TutorCredential |
+| `database/migrations/` | Every table, key, index and trigger |
+| `database/seeders/` | Sample accounts and data |
+| `resources/js/Pages/` | One React page per screen, split by role |
+| `resources/js/Components/` | Shared pieces (buttons, pop-ups, pickers, notification bell) |
+| `routes/web.php` | All page and action URLs |
+| `tests/Feature/` | Automated tests for each workflow |
 
 ## Recreate the database
 
@@ -94,13 +131,3 @@ HTTPS address for the webhook, because PayMongo can't reach a laptop running `ph
 ```bash
 php artisan test
 ```
-
-## Making the submission ZIP
-
-```bash
-git archive --format=zip -o GroupName_ProjectTitle.zip HEAD
-```
-
-This packs the committed project files only, so `.env`, `vendor/`, `node_modules/` and the
-database file stay out. Files marked `export-ignore` in `.gitattributes` (AI-assistant settings
-and old notes) are left out too.
