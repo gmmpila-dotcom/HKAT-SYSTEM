@@ -28,7 +28,7 @@ class DashboardController extends Controller
                 'studentProfile:id,parent_id,student_name',
                 'tutor:id,name',
                 'tutor.tutorProfile:id,user_id,photo_path',
-                'payment:id,session_id,status,paid_at,refunded_at',
+                'payment:id,session_id,amount,status,paid_at,refunded_at',
                 'review:id,session_id,rating,comment',
             ])
             ->orderByDesc('session_date')
@@ -36,14 +36,12 @@ class DashboardController extends Controller
             ->get();
 
         $students = StudentProfile::where('parent_id', $user->id)
-            ->with(['progressNotes' => fn ($q) => $q->with('tutor:id,name')->latest()])
             ->get(['id', 'student_name', 'grade_level']);
 
         return Inertia::render('Parent/Dashboard', [
             'sessions' => $sessions,
             'students' => $students,
             'latestNote' => $this->latestNote($students->pluck('id')->all()),
-            'flashStatus' => session('status'),
         ]);
     }
 

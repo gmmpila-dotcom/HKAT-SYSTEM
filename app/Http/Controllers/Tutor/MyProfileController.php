@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Tutor;
 
 use App\Http\Controllers\Controller;
-use App\Models\TutorProfile;
 use App\Models\TutoringSession;
+use App\Models\TutorProfile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,7 +48,6 @@ class MyProfileController extends Controller
                 'bio' => $profile->bio,
                 'years_experience' => $profile->years_experience,
                 'specializations' => $profile->specializations ?? [],
-                'categories' => $profile->categories ?? [],
                 'credentials' => $profile->credentials()->get()->map->toCard()->values(),
                 'verified' => (bool) $profile->is_verified,
                 'availability' => $this->week($profile->availability),
@@ -59,7 +58,6 @@ class MyProfileController extends Controller
                 'average' => $reviews->count() > 0 ? round((float) $reviews->avg('rating'), 1) : null,
                 'count' => $reviews->count(),
             ],
-            'status' => session('status'),
         ]);
     }
 
@@ -81,6 +79,38 @@ class MyProfileController extends Controller
         $this->save($user->id, ['availability' => json_encode($clean)]);
 
         return redirect()->route('tutor.profile.edit')->with('status', 'availability-updated');
+    }
+
+    /** A new profile photo replaces the old one, which is deleted. */
+    public function updatePhoto(Request $request): RedirectResponse
+    {
+        $user = $this->tutor($request);
+
+        $request->validate([
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+        ], [
+            'photo.required' => 'Choose a photo to upload.',
+            'photo.image' => 'The photo must be a JPG, PNG or WebP image.',
+            'photo.mimes' => 'The photo must be a JPG, PNG or WebP image.',
+            'photo.max' => 'This photo is too big. The limit is 4 MB.',
+        ]);
+
+        $profile = TutorProfile::firstOrCreate(['user_id' => $user->id]);
+
+        // Stored like portfolio images: a public file under /images.
+        $directory = public_path('images/tutors');
+        if (! is_dir($directory)) {
+            mkdir($directory, 0775, true);
+        }
+
+        $file = $request->file('photo');
+        $name = $user->id.'-'.Str::random(12).'.'.strtolower($file->extension() ?: $file->getClientOriginalExtension());
+        $file->move($directory, $name);
+
+        $this->deletePublicFile($profile->photo_path, '/images/tutors/');
+        $this->save($user->id, ['photo_path' => '/images/tutors/'.$name]);
+
+        return redirect()->route('tutor.profile.edit')->with('status', 'Profile photo updated.');
     }
 
     public function storePortfolio(Request $request): RedirectResponse
@@ -132,18 +162,25 @@ class MyProfileController extends Controller
             abort(404);
         }
 
-        $path = $items[$index]['path'] ?? '';
-        if (is_string($path) && str_starts_with($path, '/images/portfolio/')) {
-            $full = public_path(ltrim($path, '/'));
-            if (is_file($full)) {
-                @unlink($full);
-            }
-        }
+        $this->deletePublicFile($items[$index]['path'] ?? null, '/images/portfolio/');
 
         array_splice($items, $index, 1);
         $this->save($user->id, ['portfolio' => json_encode(array_values($items))]);
 
         return redirect()->route('tutor.profile.edit')->with('status', 'portfolio-updated');
+    }
+
+    /** Deletes an uploaded file, but only one inside the expected public folder. */
+    private function deletePublicFile(mixed $path, string $folder): void
+    {
+        if (! is_string($path) || ! str_starts_with($path, $folder) || str_contains($path, '..')) {
+            return;
+        }
+
+        $full = public_path(ltrim($path, '/'));
+        if (is_file($full)) {
+            @unlink($full);
+        }
     }
 
     private function tutor(Request $request)

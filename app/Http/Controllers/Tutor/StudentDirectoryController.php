@@ -112,6 +112,8 @@ class StudentDirectoryController extends Controller
             'notesForTutors' => $student->notes,
             'parent' => ['name' => $student->parent?->name, 'phone' => $student->parent?->phone],
             'conversationId' => $conversation,
+            // With no chat yet, "Message parent" starts one about this session.
+            'chatSessionId' => ($next ?? $sessions->last())?->id,
             'subjects' => $sessions->pluck('subject')->unique()->values()->all(),
             'next' => $next ? ['date' => $next->session_date->toDateString(), 'start' => $this->time($next->start_time), 'subject' => $next->subject] : null,
             'stats' => [

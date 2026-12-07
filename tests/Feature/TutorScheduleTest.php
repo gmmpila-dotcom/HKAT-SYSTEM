@@ -4,6 +4,7 @@ use App\Models\StudentProfile;
 use App\Models\TutoringSession;
 use App\Models\TutorProfile;
 use App\Models\User;
+use Carbon\Carbon;
 
 function seedTutorScheduleSession(User $tutor, StudentProfile $student): TutoringSession
 {
@@ -13,7 +14,7 @@ function seedTutorScheduleSession(User $tutor, StudentProfile $student): Tutorin
         'subject' => 'Math',
         'session_type' => '1on1',
         'location_type' => 'onsite',
-        'session_date' => now()->toDateString(),
+        'session_date' => now('Asia/Manila')->toDateString(),
         'start_time' => '09:00',
         'end_time' => '10:00',
         'rate_applied' => 250,
@@ -49,4 +50,17 @@ test('only tutors can open the tutor schedule', function () {
     $parent = User::factory()->create(['role' => 'parent']);
 
     $this->actingAs($parent)->get(route('tutor.schedule.index'))->assertForbidden();
+});
+test('the schedule week follows Manila time', function () {
+    $tutor = User::factory()->create(['role' => 'tutor']);
+    TutorProfile::create(['user_id' => $tutor->id, 'is_verified' => true]);
+
+    // 23:30 UTC on Saturday is already 7:30 AM Sunday in Manila: a new week there.
+    $this->travelTo(Carbon::parse('2026-12-05 23:30:00', 'UTC'));
+
+    $this->actingAs($tutor)
+        ->get(route('tutor.schedule.index'))
+        ->assertInertia(fn ($page) => $page
+            ->where('week.start', '2026-12-06')
+            ->where('week.today', '2026-12-06'));
 });

@@ -65,7 +65,7 @@ test('online is not allowed for art lessons', function () {
     expect(TutoringSession::count())->toBe(0);
 });
 
-test('the parent can join inside the window and the start time is recorded', function () {
+test('the parent can join inside the window, but only the tutor opening the room starts the class', function () {
     [$parent, $student, $tutor] = onlineSetup();
     $session = confirmedOnline($student, $tutor, Carbon::now('Asia/Manila')->addMinutes(5));
 
@@ -73,6 +73,13 @@ test('the parent can join inside the window and the start time is recorded', fun
         ->get(route('online.show', $session))
         ->assertOk()
         ->assertInertia(fn ($page) => $page->component('Online/Room')->where('room.can_end', false));
+
+    expect($session->refresh()->started_at)->toBeNull();
+
+    $this->actingAs($tutor)
+        ->get(route('online.show', $session))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('room.can_end', true)->where('room.started_at', fn ($v) => $v !== null));
 
     expect($session->refresh()->started_at)->not->toBeNull();
 });
@@ -115,4 +122,19 @@ test('only the tutor or admin can end the class', function () {
     expect($session->refresh()->ended_at)->not->toBeNull();
 
     $this->actingAs($parent)->get(route('online.show', $session))->assertSessionHasErrors('session');
+});
+test('ending an online class sends the tutor to the dashboard with the wrap-up panel open', function () {
+    [, $student, $tutor] = onlineSetup();
+    $session = confirmedOnline($student, $tutor, Carbon::now('Asia/Manila')->addMinutes(5));
+
+    $this->actingAs($tutor)->post(route('online.end', $session))
+        ->assertRedirect(route('tutor.dashboard'))
+        ->assertSessionHas('wrapUp', $session->id);
+
+    expect($session->refresh()->status)->toBe('completed');
+
+    $this->actingAs($tutor)
+        ->withSession(['wrapUp' => $session->id])
+        ->get(route('tutor.dashboard'))
+        ->assertInertia(fn ($page) => $page->where('wrapUp', $session->id));
 });

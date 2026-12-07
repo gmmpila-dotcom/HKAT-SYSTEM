@@ -1,13 +1,16 @@
 import { teacherName } from '@/utils/teacherName';
 import { confirmAction } from '@/Components/ConfirmDialog';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import Modal from '@/Components/Modal';
+import Button from '@/Components/Button';
+import Icon from '@/Components/Icon';
+import { fmtTime } from '@/utils/format';
+import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const DOT = ' · ';
-const FIELD = 'mt-1 block w-full rounded-2xl border border-black bg-white px-4 py-2.5 text-base focus:border-[#006B6B] focus:ring-[#006B6B]';
-const LABEL = 'text-sm font-bold uppercase tracking-wide';
+const FIELD = 'mt-1 block w-full rounded-2xl border-[1.5px] border-black bg-white px-4 py-2.5 text-base focus:border-[#006B6B] focus:ring-[#006B6B]';
+const LABEL = 'text-xs font-bold uppercase tracking-wider';
 
 function readable(grade) {
     const g = String(grade || '').trim();
@@ -21,10 +24,8 @@ function todayIso() {
 
 function nextText(next) {
     const [y, m, d] = next.date.split('-').map(Number);
-    const [h, min] = next.start.split(':').map(Number);
     const day = new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-    const time = (h % 12 === 0 ? 12 : h % 12) + ':' + String(min).padStart(2, '0') + ' ' + (h >= 12 ? 'PM' : 'AM');
-    return day + DOT + time + DOT + next.subject;
+    return day + DOT + fmtTime(next.start) + DOT + next.subject;
 }
 
 // The fields shared by "Add a child" and "Edit": name, grade, birthday, notes for tutors.
@@ -33,28 +34,28 @@ function ChildFields({ form, setForm, errors, grades, childName }) {
 
     return (
         <div className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="block">
-                    <span>Child&rsquo;s name</span>
-                    <input className={FIELD} value={form.student_name} onChange={set('student_name')} />
-                    {errors.student_name && <span className="text-sm text-red-700">{errors.student_name}</span>}
+                    <span className="text-sm font-semibold">Child&rsquo;s name</span>
+                    <input className={FIELD} value={form.student_name} onChange={set('student_name')} autoComplete="off" />
+                    {errors.student_name && <span className="mt-1 block text-sm text-red-700">{errors.student_name}</span>}
                 </label>
                 <label className="block">
-                    <span>Grade level</span>
+                    <span className="text-sm font-semibold">Grade level</span>
                     <select className={FIELD} value={form.grade_level} onChange={set('grade_level')}>
                         <option value="">Select a grade</option>
                         {grades.map((g) => <option key={g} value={g}>{g}</option>)}
                     </select>
-                    {errors.grade_level && <span className="text-sm text-red-700">{errors.grade_level}</span>}
+                    {errors.grade_level && <span className="mt-1 block text-sm text-red-700">{errors.grade_level}</span>}
                 </label>
             </div>
             <label className="block">
-                <span>Birthday</span> <span className="text-sm text-gray-600">Optional &middot; used to show their age</span>
+                <span className="text-sm font-semibold">Birthday</span> <span className="text-sm text-gray-600">Optional &middot; used to show their age</span>
                 <input type="date" max={todayIso()} className={FIELD} value={form.birthdate} onChange={set('birthdate')} />
-                {errors.birthdate && <span className="text-sm text-red-700">{errors.birthdate}</span>}
+                {errors.birthdate && <span className="mt-1 block text-sm text-red-700">{errors.birthdate}</span>}
             </label>
             <label className="block">
-                <span>Notes for tutors</span>{' '}
+                <span className="text-sm font-semibold">Notes for tutors</span>{' '}
                 <span className="text-sm text-gray-600">Optional &middot; only {childName ? childName + '’s' : 'their'} tutors can see this</span>
                 <textarea
                     rows={3}
@@ -64,7 +65,7 @@ function ChildFields({ form, setForm, errors, grades, childName }) {
                     onChange={set('notes')}
                     placeholder="Learning needs, allergies, what helps them focus"
                 />
-                {errors.notes && <span className="text-sm text-red-700">{errors.notes}</span>}
+                {errors.notes && <span className="mt-1 block text-sm text-red-700">{errors.notes}</span>}
             </label>
         </div>
     );
@@ -79,16 +80,27 @@ function blank(child) {
     };
 }
 
-function AddChild({ grades, onClose }) {
-    const [form, setForm] = useState(blank(null));
+function Avatar({ name, className = 'h-14 w-14 text-2xl' }) {
+    return (
+        <span className={'flex shrink-0 items-center justify-center rounded-2xl bg-[#006B6B] font-display font-bold text-white ' + className}>
+            {String(name || '?').charAt(0).toUpperCase()}
+        </span>
+    );
+}
+
+// One pop-up for adding a child (child = null) or editing one.
+function ChildModal({ child, grades, onClose }) {
+    const [form, setForm] = useState(blank(child));
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
-    const typed = Object.values(form).some((v) => v !== '');
+    const [removing, setRemoving] = useState(false);
+    const editing = Boolean(child);
+    const changed = JSON.stringify(form) !== JSON.stringify(blank(child));
 
     const close = async () => {
-        if (typed && !(await confirmAction({
-            title: 'Discard these details?',
-            message: 'What you typed for this child will not be saved.',
+        if (changed && !(await confirmAction({
+            title: 'Discard your changes?',
+            message: editing ? 'Your edits for ' + child.student_name + ' will not be saved.' : 'What you typed for this child will not be saved.',
             confirmLabel: 'Yes, discard',
             cancelLabel: 'Keep editing',
             danger: true,
@@ -99,143 +111,114 @@ function AddChild({ grades, onClose }) {
     const save = (e) => {
         e.preventDefault();
         setBusy(true);
-        router.post(route('parent.children.store'), form, { preserveScroll: true, onSuccess: onClose, onError: setErrors, onFinish: () => setBusy(false) });
+        const options = { preserveScroll: true, onSuccess: onClose, onError: setErrors, onFinish: () => setBusy(false) };
+        if (editing) router.patch(route('parent.children.update', child.id), form, options);
+        else router.post(route('parent.children.store'), form, options);
+    };
+
+    const remove = async () => {
+        const yes = await confirmAction({
+            title: 'Remove ' + child.student_name + '?',
+            message: 'Their details will be deleted. This can’t be undone.',
+            confirmLabel: 'Yes, remove',
+            cancelLabel: 'Keep',
+            danger: true,
+        });
+        if (!yes) return;
+        setRemoving(true);
+        router.delete(route('parent.children.destroy', child.id), { preserveScroll: true, onSuccess: onClose, onFinish: () => setRemoving(false) });
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <form onSubmit={save} className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-xl">
-                <div className="mb-4 flex items-start justify-between">
-                    <h3 className="text-2xl font-bold" style={FONT_HEAD}>Add a child</h3>
-                    <button type="button" onClick={close} aria-label="Close" className="rounded-full px-2 text-2xl leading-none hover:bg-gray-100">&times;</button>
+        <Modal show onClose={close} maxWidth="lg">
+            <form onSubmit={save}>
+                <div className="flex items-center justify-between gap-3 border-b border-black/15 bg-[#B3DFDF] px-5 py-4 sm:px-6">
+                    <div className="flex min-w-0 items-center gap-3">
+                        {editing ? <Avatar name={child.student_name} className="h-11 w-11 text-xl" /> : (
+                            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#006B6B]"><Icon name="child" className="h-6 w-6" /></span>
+                        )}
+                        <div className="min-w-0">
+                            <h3 className="truncate font-display text-xl font-bold sm:text-2xl">{editing ? 'Edit ' + child.student_name : 'Add a child'}</h3>
+                            <p className="text-sm text-gray-700">{editing ? 'Changes apply to future bookings.' : 'Tutors use the grade to plan each lesson.'}</p>
+                        </div>
+                    </div>
+                    <button type="button" onClick={close} aria-label="Close" className="-mr-1 rounded-full p-2 hover:bg-black/5">
+                        <Icon name="close" className="h-5 w-5" strokeWidth={2} />
+                    </button>
                 </div>
-                <ChildFields form={form} setForm={setForm} errors={errors} grades={grades} />
-                <div className="mt-6 flex justify-end gap-3">
-                    <button type="button" onClick={close} className="rounded-full border border-black bg-white px-5 py-2">Cancel</button>
-                    <button type="submit" disabled={busy} className="rounded-full border border-[#006B6B] bg-[#006B6B] px-5 py-2 font-semibold text-white disabled:opacity-50">{busy ? 'Saving...' : 'Add child'}</button>
+                <div className="px-5 py-5 sm:px-6">
+                    <ChildFields form={form} setForm={setForm} errors={errors} grades={grades} childName={child?.student_name} />
+                    <div className="mt-6 flex flex-col-reverse gap-3 border-t border-black/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            {editing && (child.sessions_count > 0 ? (
+                                <span className="text-sm text-gray-600">{child.student_name} has booked sessions, so they can&rsquo;t be removed.</span>
+                            ) : (
+                                <Button variant="dangerOutline" size="sm" icon="trash" busy={removing} busyLabel="Removing..." onClick={remove}>Remove</Button>
+                            ))}
+                        </div>
+                        <div className="flex flex-col-reverse gap-3 sm:flex-row">
+                            <Button variant="secondary" onClick={close}>Cancel</Button>
+                            <Button type="submit" icon={editing ? 'check' : 'plus'} busy={busy} busyLabel="Saving...">{editing ? 'Save changes' : 'Add child'}</Button>
+                        </div>
+                    </div>
                 </div>
             </form>
-        </div>
+        </Modal>
     );
 }
 
-function RemoveChild({ child }) {
-    const [confirming, setConfirming] = useState(false);
-    const [busy, setBusy] = useState(false);
-
-    if (!confirming) {
-        return (
-            <button type="button" onClick={() => setConfirming(true)} className="rounded-full border border-red-700 bg-white px-4 py-2 text-red-700 hover:bg-red-50">
-                Remove
-            </button>
-        );
-    }
-
-    const remove = () => {
-        setBusy(true);
-        router.delete(route('parent.children.destroy', child.id), { preserveScroll: true, onFinish: () => setBusy(false) });
-    };
-
-    return (
-        <span className="flex flex-wrap items-center gap-2" role="group" aria-label={'Remove ' + child.student_name}>
-            <span className="text-sm">Remove {child.student_name}? This can&rsquo;t be undone.</span>
-            <button type="button" disabled={busy} onClick={remove} className="rounded-full border border-red-700 bg-red-700 px-4 py-1.5 text-white hover:bg-red-800 disabled:opacity-60">
-                {busy ? 'Removing...' : 'Yes, remove'}
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} className="rounded-full border border-black bg-white px-4 py-1.5">Keep</button>
-        </span>
-    );
-}
-
-function EditCard({ child, grades, onClose }) {
-    const [form, setForm] = useState(blank(child));
-    const [errors, setErrors] = useState({});
-    const [busy, setBusy] = useState(false);
-
-    const save = (e) => {
-        e.preventDefault();
-        setBusy(true);
-        router.patch(route('parent.children.update', child.id), form, { preserveScroll: true, onSuccess: onClose, onError: setErrors, onFinish: () => setBusy(false) });
-    };
-
-    return (
-        <form onSubmit={save} className="overflow-hidden rounded-3xl border-2 border-[#006B6B] bg-white">
-            <div className="flex items-center gap-4 bg-[#B3DFDF] px-6 py-4">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#006B6B] text-2xl font-bold text-white">{String(child.student_name || '?').charAt(0).toUpperCase()}</span>
-                <div>
-                    <h2 className="text-2xl font-semibold" style={FONT_HEAD}>Editing {child.student_name}</h2>
-                    <p className="text-gray-800">Changes apply to future bookings.</p>
-                </div>
-            </div>
-            <div className="px-6 py-5">
-                <ChildFields form={form} setForm={setForm} errors={errors} grades={grades} childName={child.student_name} />
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4">
-                    {child.sessions_count > 0 ? (
-                        <span className="text-sm text-gray-600">{child.student_name} has booked sessions, so they can&rsquo;t be removed.</span>
-                    ) : (
-                        <RemoveChild child={child} />
-                    )}
-                    <span className="flex gap-2">
-                        <button type="button" onClick={onClose} className="rounded-full border border-black bg-white px-5 py-2">Cancel</button>
-                        <button type="submit" disabled={busy} className="rounded-full border border-[#006B6B] bg-[#006B6B] px-5 py-2 font-semibold text-white disabled:opacity-50">{busy ? 'Saving...' : 'Save'}</button>
-                    </span>
-                </div>
-            </div>
-        </form>
-    );
-}
-
-function ChildCard({ child, onEdit }) {
+function ChildCard({ child, wide, onEdit }) {
     const age = child.age !== null && child.age !== undefined ? DOT + child.age + (child.age === 1 ? ' year old' : ' years old') : '';
 
     return (
         <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-white">
-            <div className="flex items-center gap-4 bg-[#B3DFDF] px-6 py-4">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#006B6B] text-2xl font-bold text-white">{String(child.student_name || '?').charAt(0).toUpperCase()}</span>
+            <div className="flex flex-wrap items-center gap-4 bg-[#B3DFDF] px-4 py-4 sm:px-6">
+                <Avatar name={child.student_name} />
                 <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-3xl font-semibold" style={FONT_HEAD}>{child.student_name}</h2>
-                    <p className="text-lg">{readable(child.grade_level)}{age}</p>
+                    <h2 className="truncate font-display text-2xl font-bold">{child.student_name}</h2>
+                    <p className="text-gray-800">{readable(child.grade_level)}{age}</p>
                 </div>
-                <button type="button" onClick={onEdit} className="rounded-full border border-black bg-white px-5 py-2 hover:bg-gray-50">Edit</button>
+                <Button variant="secondary" size="sm" icon="edit" onClick={onEdit}>Edit</Button>
             </div>
 
-            <div className="space-y-4 px-6 py-5">
-                <div className="rounded-2xl border border-[#d9c27a] bg-[#FFF8DC] px-4 py-3">
-                    <div className={LABEL + ' text-[#6B4E00]'}>Notes for tutors</div>
-                    {child.notes ? (
-                        <p className="mt-1 whitespace-pre-line text-lg leading-relaxed">{child.notes}</p>
-                    ) : (
-                        <p className="mt-1 text-gray-700">
-                            No notes yet.{' '}
-                            <button type="button" onClick={onEdit} className="font-semibold text-[#006B6B] underline">Add anything tutors should know</button>
-                        </p>
-                    )}
+            <div className="space-y-4 px-4 py-5 sm:px-6">
+                <div className={'grid gap-4 ' + (wide ? 'md:grid-cols-2' : '')}>
+                    <div className="rounded-2xl border border-[#d9c27a] bg-[#FFF8DC] px-4 py-3">
+                        <div className={LABEL + ' text-[#6B4E00]'}>Notes for tutors</div>
+                        {child.notes ? (
+                            <p className="mt-1 whitespace-pre-line leading-relaxed">{child.notes}</p>
+                        ) : (
+                            <p className="mt-1 text-gray-700">
+                                No notes yet.{' '}
+                                <button type="button" onClick={onEdit} className="font-semibold text-[#006B6B] underline">Add anything tutors should know</button>
+                            </p>
+                        )}
+                    </div>
+
+                    <div className="rounded-2xl border border-[#8FB27A] bg-[#F4F8EC] px-4 py-3">
+                        <div className={LABEL + ' text-[#006B6B]'}>Tutors</div>
+                        {child.tutors.length > 0 ? (
+                            <ul className="mt-1.5 flex flex-wrap gap-2">
+                                {child.tutors.map((t) => (
+                                    <li key={t.name} className="rounded-full border border-[#8FB27A] bg-white px-3 py-1 text-sm">
+                                        {t.name ? teacherName(t.name) : 'Tutor'}{DOT}{t.subjects.join(', ')}
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <p className="mt-1 text-gray-700">No tutor yet. Book a session to get started.</p>
+                        )}
+                        {child.next && (
+                            <p className="mt-2 flex items-center gap-1.5 text-sm text-gray-800">
+                                <Icon name="calendar" className="h-4 w-4 text-[#006B6B]" /> Next: {nextText(child.next)}
+                            </p>
+                        )}
+                    </div>
                 </div>
 
-                <div>
-                    <div className={LABEL + ' text-[#006B6B]'}>Tutors</div>
-                    {child.tutors.length > 0 ? (
-                        <div className="mt-1.5 flex flex-wrap gap-2">
-                            {child.tutors.map((t) => (
-                                <span key={t.name} className="rounded-full border border-[#8FB27A] bg-[#F4F8EC] px-3 py-1 text-sm">
-                                    {t.name ? teacherName(t.name) : 'Tutor'}{DOT}{t.subjects.join(', ')}
-                                </span>
-                            ))}
-                        </div>
-                    ) : (
-                        <p className="mt-1 text-gray-700">No tutor yet. Book a session to get started.</p>
-                    )}
-                </div>
-
-                {child.next && <p className="text-gray-800">Next: {nextText(child.next)}</p>}
-
-                <div className="flex flex-wrap gap-2 border-t border-gray-200 pt-4">
-                    <Link href={route('parent.booking.create', { child: child.id })} className="rounded-full bg-[#006B6B] px-5 py-2 font-semibold text-white hover:bg-[#005555]">
-                        Book for {child.student_name}
-                    </Link>
-                    <Link href={route('parent.progress.index', { student: child.id })} className="rounded-full border border-black bg-white px-5 py-2 hover:bg-gray-50">
-                        View progress
-                    </Link>
+                <div className="flex flex-wrap gap-2 border-t border-black/10 pt-4">
+                    <Button icon="calendarPlus" href={route('parent.booking.create', { child: child.id })}>Book for {child.student_name}</Button>
+                    <Button variant="secondary" icon="trend" href={route('parent.progress.index', { student: child.id })}>View progress</Button>
                 </div>
             </div>
         </section>
@@ -243,43 +226,52 @@ function ChildCard({ child, onEdit }) {
 }
 
 export default function Children({ children = [], grades = [] }) {
-    const [editingId, setEditingId] = useState(null);
+    const [editing, setEditing] = useState(null);
     const [adding, setAdding] = useState(false);
     const { errors = {} } = usePage().props;
+    const single = children.length === 1;
 
     return (
         <AuthenticatedLayout
             header={
-                <div>
-                    <h1 className="text-3xl font-bold text-gray-900" style={FONT_HEAD}>My Child</h1>
-                    <p className="text-lg text-gray-800">Your children&rsquo;s details help tutors prepare for each session.</p>
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <h1 className="font-display text-2xl font-bold text-gray-900">My Children</h1>
+                        <p className="text-gray-800">Your children&rsquo;s details help tutors prepare for each session.</p>
+                    </div>
+                    <Button icon="plus" onClick={() => setAdding(true)}>Add a child</Button>
                 </div>
             }
         >
-            <Head title="My Child" />
-            <div className="space-y-6 px-6 pb-12 pt-6 sm:px-8">
-                <button type="button" onClick={() => setAdding(true)} className="rounded-full border-[1.5px] border-black bg-[#EAF1D1] px-5 py-2.5 hover:opacity-80">+ Add a child</button>
-
-                {errors.child && <p role="alert" className="rounded-2xl border-[1.5px] border-[#B03030] bg-[#FBE3E3] px-4 py-3 text-[#6B1B1B]">{errors.child}</p>}
+            <Head title="My Children" />
+            <div className="space-y-6 px-4 pb-12 pt-6 sm:px-6 lg:px-8">
+                {errors.child && (
+                    <p role="alert" className="flex items-start gap-2 rounded-2xl border-[1.5px] border-[#B03030] bg-[#FBE3E3] px-4 py-3 text-[#6B1B1B]">
+                        <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0" /> {errors.child}
+                    </p>
+                )}
 
                 {children.length === 0 && (
-                    <div className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-6">
-                        <h2 className="text-2xl" style={FONT_HEAD}>Add your first child</h2>
-                        <p className="mt-1 text-gray-800">Add your child&rsquo;s name and grade to book a session. Tutors use their grade to plan the lesson.</p>
+                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-5 sm:p-6">
+                        <div className="flex items-center gap-4">
+                            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#006B6B]"><Icon name="child" className="h-7 w-7" /></span>
+                            <div>
+                                <h2 className="font-display text-xl font-bold">Add your first child</h2>
+                                <p className="text-gray-800">Add your child&rsquo;s name and grade to book a session.</p>
+                            </div>
+                        </div>
+                        <Button icon="plus" onClick={() => setAdding(true)}>Add a child</Button>
                     </div>
                 )}
 
-                <div className="grid items-start gap-5 lg:grid-cols-2">
-                    {children.map((c) =>
-                        c.id === editingId ? (
-                            <EditCard key={c.id} child={c} grades={grades} onClose={() => setEditingId(null)} />
-                        ) : (
-                            <ChildCard key={c.id} child={c} onEdit={() => setEditingId(c.id)} />
-                        ),
-                    )}
+                <div className={'grid items-start gap-5 ' + (single ? '' : 'lg:grid-cols-2')}>
+                    {children.map((c) => (
+                        <ChildCard key={c.id} child={c} wide={single} onEdit={() => setEditing(c)} />
+                    ))}
                 </div>
             </div>
-            {adding && <AddChild grades={grades} onClose={() => setAdding(false)} />}
+            {adding && <ChildModal grades={grades} onClose={() => setAdding(false)} />}
+            {editing && <ChildModal key={editing.id} child={editing} grades={grades} onClose={() => setEditing(null)} />}
         </AuthenticatedLayout>
     );
 }

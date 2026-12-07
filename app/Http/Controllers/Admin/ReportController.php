@@ -44,31 +44,66 @@ class ReportController extends Controller
             ->whereDate('session_date', '<=', $to->toDateString())
             ->get();
 
-        $revenue = $this->revenueByServiceType($months);
-        $status = $this->statusBreakdown($sessions);
-        $collection = $this->collection($sessions);
-
-        // Kept for older parts of the app and tests that read these totals.
-        $sessionStatusCounts = TutoringSession::query()->select('status', DB::raw('count(*) as total'))->groupBy('status')->pluck('total', 'status');
-        $paymentTotals = Payment::query()->select('status', DB::raw('sum(amount) as total'))->groupBy('status')->pluck('total', 'status');
-
         return Inertia::render('Admin/Reports/Index', [
             'range' => $range,
             'period' => ['from' => $from->format('F Y'), 'to' => $to->format('F Y')],
-            'revenue' => $revenue,
-            'collection' => $collection,
-            'status' => $status,
+            'revenue' => $this->revenueByServiceType($months),
+            'collection' => $this->collection($sessions),
+            'status' => $this->statusBreakdown($sessions),
+            'attendance' => $this->attendance(),
             'tutors' => $this->tutorWorkload($sessions),
             'subjects' => $this->topSubjects($sessions),
-
-            'totalSessions' => TutoringSession::count(),
-            'confirmedSessions' => $sessionStatusCounts->get('confirmed', 0),
-            'completedSessions' => $sessionStatusCounts->get('completed', 0),
-            'sessionStatusCounts' => $sessionStatusCounts,
-            'paidRevenue' => $paymentTotals->get('paid', 0),
-            'pendingRevenue' => $paymentTotals->get('pending', 0),
-            'paymentTotals' => $paymentTotals,
         ]);
+    }
+
+    /** 6. Held vs cancelled sessions for each of the last 5 weeks (Sunday to Saturday). */
+    private function attendance(): array
+    {
+        $now = Carbon::now(self::TZ);
+        $weeks = [];
+        for ($i = 4; $i >= 0; $i--) {
+            $start = $now->copy()->startOfWeek(Carbon::SUNDAY)->subWeeks($i);
+            $weeks[] = [
+                'label' => $start->format('M j'),
+                'start' => $start->toDateString(),
+                'end' => $start->copy()->endOfWeek(Carbon::SATURDAY)->toDateString(),
+            ];
+        }
+
+        $held = TutoringSession::with('studentProfile:id,student_name')
+            ->whereIn('status', ['completed', 'cancelled'])
+            ->whereDate('session_date', '>=', $weeks[0]['start'])
+            ->whereDate('session_date', '<=', $weeks[4]['end'])
+            ->get(['id', 'student_profile_id', 'session_date', 'status']);
+
+        $rows = array_map(function (array $week) use ($held) {
+            $inWeek = $held->filter(function ($s) use ($week) {
+                $date = substr((string) $s->session_date, 0, 10);
+
+                return $date >= $week['start'] && $date <= $week['end'];
+            });
+
+            return [
+                'label' => $week['label'],
+                'attended' => $inWeek->where('status', 'completed')->count(),
+                'missed' => $inWeek->where('status', 'cancelled')->count(),
+            ];
+        }, $weeks);
+
+        $attended = array_sum(array_column($rows, 'attended'));
+        $missed = array_sum(array_column($rows, 'missed'));
+
+        $topMissed = $held->where('status', 'cancelled')
+            ->groupBy('student_profile_id')
+            ->map(fn (Collection $group) => ['name' => $group->first()->studentProfile?->student_name, 'count' => $group->count()])
+            ->sortByDesc('count')
+            ->first();
+
+        return [
+            'weeks' => $rows,
+            'rate' => ($attended + $missed) > 0 ? (int) round($attended / ($attended + $missed) * 100) : null,
+            'topMissed' => $topMissed,
+        ];
     }
 
     /** @return array<int, array{label: string, start: Carbon, end: Carbon}> */

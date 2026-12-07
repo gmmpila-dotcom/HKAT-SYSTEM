@@ -89,7 +89,6 @@ test('users can only mark their own notifications as read', function () {
     expect($notification->refresh()->read_at)->toBeNull();
 });
 
-
 test('opening a notification marks it read and goes to the item it is about', function () {
     $parent = User::factory()->create(['role' => 'parent']);
     $parent->notify(new SessionStatusNotification('Session confirmed', 'Confirmed.', 'http://localhost:8000/parent/dashboard?focus=session-7'));
@@ -115,4 +114,24 @@ test('a notification cannot be opened by someone else or send people off the sit
     // An outside address is cut down to its path, so it stays on this site.
     $this->actingAs($parent)->get(route('notifications.open', $notification))
         ->assertRedirect('/steal');
+});
+
+test('the notifications page shows 20 at a time with the unread count', function () {
+    $parent = User::factory()->create(['role' => 'parent']);
+    foreach (range(1, 25) as $i) {
+        $parent->notify(new SessionStatusNotification('Note '.$i, 'Message '.$i, route('parent.dashboard')));
+    }
+    $parent->notifications()->limit(3)->get()->each->markAsRead();
+
+    $this->actingAs($parent)->get(route('notifications.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Notifications/Index')
+            ->has('notifications', 20)
+            ->where('pagination.lastPage', 2)
+            ->where('pagination.total', 25)
+            ->where('unreadCount', 22));
+
+    $this->actingAs($parent)->get(route('notifications.index', ['page' => 2]))
+        ->assertInertia(fn ($page) => $page->has('notifications', 5)->where('pagination.next', null));
 });

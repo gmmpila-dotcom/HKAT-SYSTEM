@@ -33,11 +33,15 @@ class BillingController extends Controller
             ->values();
 
         $totalDue = $payments->where('status', 'pending')->sum('amount');
-        $totalPaid = $payments->where('status', 'paid')->sum('amount');
+        $totalPaid = $payments->where('status', 'paid')->whereNull('refunded_at')->sum('amount');
 
         $rows = $payments->map(function (Payment $payment): array {
             $row = $payment->toArray();
             $row['breakdown'] = $this->breakdown($payment);
+            // Paid rows carry their receipt so it opens as a pop-up on Billing.
+            $row['receipt'] = $payment->status === 'paid' && $payment->session?->studentProfile
+                ? ReceiptController::data($payment)
+                : null;
 
             return $row;
         })->values();

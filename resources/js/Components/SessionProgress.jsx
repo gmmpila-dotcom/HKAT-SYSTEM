@@ -12,6 +12,9 @@ export default function SessionProgress({ session }) {
     const done = session.status === 'completed' || Boolean(session.ended_at);
     const started = Boolean(session.started_at);
 
+    // Parents only need to hear about a session once it has started.
+    if (role === 'parent' && !done && !started) return null;
+
     const date = String(session.session_date).slice(0, 10);
     const startMs = new Date(date + 'T' + String(session.start_time).slice(0, 5) + ':00+08:00').getTime();
     const now = Date.now();

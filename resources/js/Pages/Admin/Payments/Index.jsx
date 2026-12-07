@@ -1,16 +1,21 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import Button from '@/Components/Button';
+import Modal from '@/Components/Modal';
 import { confirmAction } from '@/Components/ConfirmDialog';
+import { fmtDateTime, fmtTimeRange, formatDate, money, moneyExact } from '@/utils/format';
 import { Head, router } from '@inertiajs/react';
-import { useState } from 'react';
-import { formatDate } from '@/utils/formatDate';
+import { useEffect, useState } from 'react';
+import {
+    Card, DetailList, EmptyState, INPUT, InlineError, ModalFooter, ModalHeader, PAGE, PageHeader, Pager, PaymentBadge,
+    SearchInput, Segmented, TH, THEAD, inlineError, usePager, useWidth,
+} from '../Partials/AdminUi';
 
-const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
-const PESO = '\u20B1';
-const DOT = ' \u00B7 ';
-const DASH = '\u2013';
+const PESO = '₱';
+const DOT = ' · ';
+const DASH = '–';
 
 const CATEGORY = {
-    academic: { label: 'Academic Tutoring', color: '#FDE08A' },
+    academic: { label: 'Academic tutoring', color: '#FDE08A' },
     special: { label: 'Special teaching', color: '#F4906A' },
     arts: { label: 'Art lessons', color: '#8EDDDD' },
     home: { label: 'Home-based', color: '#FDF3D8' },
@@ -22,35 +27,12 @@ const SERVICE_LABEL = {
     arts: 'Art Lesson',
     home: 'Home-based Session',
 };
-const STATUS_STYLES = {
-    pending: 'bg-[#FBE7A6]',
-    paid: 'bg-[#8EDDDD]',
-    failed: 'bg-[#F2B3B3]',
-};
+const STATUS_FILTERS = [['all', 'All'], ['pending', 'Unpaid'], ['paid', 'Paid'], ['refunded', 'Refunded']];
+const PAGE_SIZE = 15;
 
-function money(value) {
-    const number = Number(value || 0);
-    return PESO + number.toLocaleString('en-PH', {
-        minimumFractionDigits: Number.isInteger(number) ? 0 : 2,
-        maximumFractionDigits: 2,
-    });
-}
-
-function compact(value) {
-    return value >= 1000 ? PESO + value / 1000 + 'k' : PESO + value;
-}
-
-function fmtTime(value) {
-    if (!value) return '';
-    const [h, m] = String(value).split(':').map(Number);
-    const suffix = h >= 12 ? 'PM' : 'AM';
-    const hour = h % 12 === 0 ? 12 : h % 12;
-    return hour + ':' + String(m).padStart(2, '0') + ' ' + suffix;
-}
-
-function hoursLabel(hours) {
-    return Number(hours) === 1 ? '1 hr' : Number(hours) + ' hrs';
-}
+const isRefunded = (p) => Boolean(p.refunded_at);
+const compact = (value) => (value >= 1000 ? PESO + value / 1000 + 'k' : PESO + value);
+const hoursLabel = (hours) => (Number(hours) === 1 ? '1 hr' : Number(hours) + ' hrs');
 
 function rateApplied(p) {
     if (p.category === 'special') return 'Flat rate';
@@ -77,55 +59,97 @@ function scale(max) {
     return { top: step * 4, step };
 }
 
+// Print only one part of the page: the revenue card or the open invoice.
+function printPart(part) {
+    document.body.dataset.print = part;
+    const clear = () => { delete document.body.dataset.print; window.removeEventListener('afterprint', clear); };
+    window.addEventListener('afterprint', clear);
+    window.print();
+}
+
+const PRINT_CSS = `@media print {
+  body[data-print] * { visibility: hidden !important; }
+  body[data-print="revenue"] #revenue-print, body[data-print="revenue"] #revenue-print * ,
+  body[data-print="invoice"] #invoice-print, body[data-print="invoice"] #invoice-print * { visibility: visible !important; }
+  body[data-print="revenue"] #revenue-print, body[data-print="invoice"] #invoice-print { position: fixed; left: 0; top: 0; width: 100%; border: 1px solid #000; }
+}`;
+
+// Drawn at the card's real width (not a scaled viewBox), so labels stay readable on phones.
+// Tap or hover a bar to see its numbers below the chart.
 function RevenueChart({ data }) {
+    const [ref, W] = useWidth();
+    const [active, setActive] = useState(null);
     const labels = data.labels;
     const series = data.series;
     const totals = labels.map((_, i) => ORDER.reduce((sum, key) => sum + Number((series[key] || [])[i] || 0), 0));
     const { top, step } = scale(Math.max(0, ...totals));
-    const W = 640;
-    const H = 300;
-    const L = 64;
-    const R = 16;
-    const T = 16;
-    const B = 40;
-    const innerW = W - L - R;
+    const narrow = W < 480;
+    const H = narrow ? 220 : 280;
+    const L = narrow ? 42 : 60;
+    const R = 8;
+    const T = 12;
+    const B = 30;
+    const innerW = Math.max(0, W - L - R);
     const innerH = H - T - B;
     const slot = innerW / Math.max(labels.length, 1);
-    const barW = Math.min(64, slot * 0.5);
+    const barW = Math.min(56, slot * 0.55);
     const y = (value) => T + innerH - (value / top) * innerH;
     const ticks = [0, 1, 2, 3, 4].map((i) => i * step);
+    const shown = active ?? labels.length - 1;
 
     return (
-        <svg viewBox={'0 0 ' + W + ' ' + H} className="w-full" role="img" aria-label="Revenue by service type">
-            {ticks.map((tick) => (
-                <g key={tick}>
-                    <line x1={L} x2={W - R} y1={y(tick)} y2={y(tick)} stroke="#777" strokeWidth="0.8" />
-                    <text x={L - 8} y={y(tick) + 4} textAnchor="end" fontSize="12" fill="#333">{compact(tick)}</text>
-                </g>
-            ))}
-            {labels.map((label, i) => {
-                let acc = 0;
-                const x = L + slot * i + (slot - barW) / 2;
-                return (
-                    <g key={label + i}>
-                        {ORDER.map((key) => {
-                            const value = Number((series[key] || [])[i] || 0);
-                            if (value <= 0) return null;
-                            const rect = (
-                                <rect key={key} x={x} y={y(acc + value)} width={barW} height={y(acc) - y(acc + value)} fill={CATEGORY[key].color} stroke="#222" strokeWidth="0.8" />
+        <div>
+            <div ref={ref} style={{ height: H }} onMouseLeave={() => setActive(null)}>
+                {W > 0 && (
+                    <svg width={W} height={H} role="img" aria-label="Revenue by category">
+                        {ticks.map((tick) => (
+                            <g key={tick}>
+                                <line x1={L} x2={W - R} y1={y(tick)} y2={y(tick)} stroke="#D7DEDD" strokeWidth="1" />
+                                <text x={L - 6} y={y(tick) + 4} textAnchor="end" fontSize="11" fill="#4B5563">{compact(tick)}</text>
+                            </g>
+                        ))}
+                        {labels.map((label, i) => {
+                            let acc = 0;
+                            const x = L + slot * i + (slot - barW) / 2;
+                            return (
+                                <g key={label + i} onMouseEnter={() => setActive(i)} onClick={() => setActive(i)} className="cursor-pointer">
+                                    <rect x={L + slot * i} y={T} width={slot} height={innerH} fill={shown === i ? '#F4F8F8' : 'transparent'} />
+                                    {ORDER.map((key) => {
+                                        const value = Number((series[key] || [])[i] || 0);
+                                        if (value <= 0) return null;
+                                        const rect = <rect key={key} x={x} y={y(acc + value)} width={barW} height={y(acc) - y(acc + value)} fill={CATEGORY[key].color} stroke="#222" strokeWidth="0.8" />;
+                                        acc += value;
+                                        return rect;
+                                    })}
+                                    <text x={x + barW / 2} y={H - 10} textAnchor="middle" fontSize="12" fill="#1c1c1c" fontWeight={shown === i ? 700 : 400}>{label}</text>
+                                </g>
                             );
-                            acc += value;
-                            return rect;
                         })}
-                        <text x={x + barW / 2} y={H - 14} textAnchor="middle" fontSize="13" fill="#333">{label}</text>
-                    </g>
-                );
-            })}
-        </svg>
+                    </svg>
+                )}
+            </div>
+            <div className="mt-2 rounded-2xl border border-black/15 bg-[#F7FAF0] px-3 py-2 text-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-semibold">{labels[shown]}</span>
+                    <span className="font-semibold">{money(totals[shown] || 0)}</span>
+                </div>
+                <div className="mt-1 grid grid-cols-1 gap-x-4 gap-y-0.5 sm:grid-cols-2">
+                    {ORDER.map((key) => (
+                        <span key={key} className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-sm border border-black/40" style={{ backgroundColor: CATEGORY[key].color }} />{CATEGORY[key].label}</span>
+                            <span className="tabular-nums">{money((series[key] || [])[shown] || 0)}</span>
+                        </span>
+                    ))}
+                </div>
+            </div>
+            <p className="mt-1 text-xs text-gray-600 print:hidden">Tap or hover a bar to see its numbers.</p>
+        </div>
     );
 }
+
 function RateCard({ rates, tutors = [], tutorRates = {} }) {
     const bands = (rates && rates.bands) || [];
+    // Fallbacks only matter if the standard rates are missing (see StandardRates).
     const stdSpecial = rates ? rates.special_teaching_per_session : 500;
     const stdHome = rates ? rates.home_minimum_per_hour : 350;
     const arts = (rates && rates.arts) || { drawing: 1200, painting: 1500 };
@@ -133,7 +157,7 @@ function RateCard({ rates, tutors = [], tutorRates = {} }) {
     const [editing, setEditing] = useState(false);
     const [form, setForm] = useState({});
     const [errors, setErrors] = useState({});
-    const [busy, setBusy] = useState(false);
+    const [busy, setBusy] = useState(null);
 
     const custom = tutorId ? tutorRates[tutorId] || null : null;
     const own = (band, key) => {
@@ -167,100 +191,108 @@ function RateCard({ rates, tutors = [], tutorRates = {} }) {
         bands.forEach((b) => {
             payload.bands[b.min] = { regular: form['r' + b.min], core: form['c' + b.min] };
         });
-        setBusy(true);
+        setBusy('save');
         router.put(route('admin.tutor-rates.update', tutorId), payload, {
             preserveScroll: true,
             onSuccess: () => setEditing(false),
             onError: setErrors,
-            onFinish: () => setBusy(false),
+            onFinish: () => setBusy(null),
         });
     };
 
     const reset = async () => {
         const yes = await confirmAction({
             title: 'Use the standard rates?',
-            message: tutorName + '\u2019s custom rates will be removed, and new bookings will use the standard rates.',
+            message: tutorName + '’s custom rates will be removed, and new bookings will use the standard rates.',
             confirmLabel: 'Yes, use standard rates',
         });
         if (!yes) return;
-        router.delete(route('admin.tutor-rates.destroy', tutorId), { preserveScroll: true, onSuccess: () => setEditing(false) });
+        setBusy('reset');
+        setErrors({});
+        router.delete(route('admin.tutor-rates.destroy', tutorId), {
+            preserveScroll: true,
+            onSuccess: () => setEditing(false),
+            onError: setErrors,
+            onFinish: () => setBusy(null),
+        });
     };
 
-    const Box = ({ name }) => (
-        <span className="inline-flex items-center gap-1">
-            {PESO}
+    const box = (name, label) => (
+        <label className="flex items-center gap-1">
+            <span className="sr-only">{label}</span>
+            <span aria-hidden="true">{PESO}</span>
             <input
                 type="text"
                 inputMode="decimal"
                 value={form[name] === undefined ? '' : form[name]}
                 onChange={(e) => setForm({ ...form, [name]: e.target.value.replace(/[^0-9.]/g, '') })}
-                className="w-24 rounded-lg border-[1.5px] border-black bg-[#E8F6F8] px-2 py-1 focus:border-black focus:ring-0"
+                className="w-full min-w-0 rounded-lg border-[1.5px] border-black bg-[#E8F6F8] px-2 py-1.5 text-base focus:border-[#006B6B] focus:ring-[#006B6B]"
             />
-        </span>
+        </label>
     );
 
-    const firstError = Object.values(errors)[0];
+    const error = Object.values(errors)[0];
+    const ROW = 'grid grid-cols-2 items-center gap-x-3 gap-y-1 border-t border-black/30 px-4 py-3 sm:grid-cols-3 sm:px-6';
+    const CELL_LABEL = 'block text-xs text-gray-600 sm:hidden';
 
     return (
-        <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF]">
-            <div className="px-6 py-4">
-                <h3 className="text-2xl" style={FONT_HEAD}>Rate Card</h3>
-                <p className="text-gray-700">Applied automatically when a session is booked</p>
-                <label className="mt-3 block text-sm text-gray-800">Rates for
-                    <select value={tutorId} onChange={(e) => choose(e.target.value)} className="mt-1 block w-full rounded-xl border-[1.5px] border-black bg-white py-1 focus:border-black focus:ring-0">
+        <Card title="Rate card" subtitle="Applied automatically when a session is booked" tint="bg-[#B3DFDF]" bodyClass="">
+            <div className="space-y-3 px-4 py-4 sm:px-6">
+                <label className="block text-sm font-semibold text-gray-800">Rates for
+                    <select value={tutorId} onChange={(e) => choose(e.target.value)} className={INPUT + ' mt-1'}>
                         <option value="">Standard rate card</option>
                         {tutors.map((t) => (
                             <option key={t.id} value={t.id}>{t.name}{tutorRates[t.id] ? ' (custom rates)' : ''}</option>
                         ))}
                     </select>
                 </label>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {!editing && (
-                        <button type="button" disabled={!tutorId} onClick={begin} title={tutorId ? '' : 'Choose a tutor first'} className="inline-flex items-center gap-2 rounded-xl border-[1.5px] border-black bg-white px-4 py-1 hover:opacity-80 disabled:opacity-40">&#9998; Edit rates</button>
+                        <Button variant="secondary" size="sm" icon="edit" disabled={!tutorId} onClick={begin}>Edit rates</Button>
                     )}
                     {editing && (
                         <>
-                            <button type="button" onClick={() => setEditing(false)} className="rounded-xl border-[1.5px] border-black bg-white px-4 py-1 hover:opacity-80">&#10005; Cancel</button>
-                            <button type="button" disabled={busy} onClick={save} className="rounded-xl border-[1.5px] border-black bg-[#EAF1D1] px-4 py-1 hover:opacity-80 disabled:opacity-50">&#10003; {busy ? 'Saving...' : 'Save rates'}</button>
+                            <Button variant="secondary" size="sm" icon="close" disabled={busy !== null} onClick={() => setEditing(false)}>Cancel</Button>
+                            <Button size="sm" icon="check" busy={busy === 'save'} busyLabel="Saving..." onClick={save}>Save rates</Button>
                         </>
                     )}
                     {custom && !editing && (
-                        <button type="button" onClick={reset} className="rounded-xl border-[1.5px] border-black bg-white px-3 py-1 text-sm hover:opacity-80">Use standard rates</button>
+                        <Button variant="ghost" size="sm" icon="refresh" busy={busy === 'reset'} busyLabel="Resetting..." onClick={reset}>Use standard rates</Button>
                     )}
                 </div>
-                {!tutorId && <p className="mt-2 text-sm text-gray-700">Choose a tutor to edit their rates. The standard card applies to everyone else.</p>}
-                {firstError && <p className="mt-2 text-sm text-red-700">{firstError}</p>}
+                {!tutorId && <p className="text-sm text-gray-700">Choose a tutor to edit their rates. The standard card applies to everyone else.</p>}
+                <InlineError message={error} />
             </div>
-            <div className="text-lg">
-                <div className="grid grid-cols-3 gap-2 border-t border-black/40 bg-[#EAF1D1] px-6 py-3">
+            <div className="text-sm sm:text-base">
+                <div className="hidden grid-cols-3 gap-3 border-t border-black/30 bg-[#EAF1D1] px-6 py-2 text-xs font-semibold uppercase tracking-wide text-gray-700 sm:grid">
                     <span>Grade level</span>
                     <span>Regular</span>
                     <span>Math / Sci / Eng</span>
                 </div>
                 {bands.map((band) => (
-                    <div key={band.min} className="grid grid-cols-3 items-center gap-2 border-t border-black/40 px-6 py-3">
-                        <span>Grades {band.min}{DASH}{band.max}</span>
-                        {editing ? Box({ name: 'r' + band.min }) : <span>{PESO}{pick(band, 'regular')}/hr</span>}
-                        {editing ? Box({ name: 'c' + band.min }) : <span>{PESO}{pick(band, 'core')}/hr</span>}
+                    <div key={band.min} className={ROW}>
+                        <span className="col-span-2 font-semibold sm:col-span-1 sm:font-normal">Grades {band.min}{DASH}{band.max}</span>
+                        <div><span className={CELL_LABEL}>Regular</span>{editing ? box('r' + band.min, 'Regular rate') : <span>{PESO}{pick(band, 'regular')}/hr</span>}</div>
+                        <div><span className={CELL_LABEL}>Math / Sci / Eng</span>{editing ? box('c' + band.min, 'Math, Science, English rate') : <span>{PESO}{pick(band, 'core')}/hr</span>}</div>
                     </div>
                 ))}
-                <div className="grid grid-cols-3 items-center gap-2 border-t border-black/40 px-6 py-3">
-                    <span className="col-span-2">Special Teaching (Special needs)</span>
-                    {editing ? Box({ name: "special" }) : <span>{PESO}{special}/session</span>}
+                <div className={ROW}>
+                    <span className="sm:col-span-2">Special Teaching (special needs)</span>
+                    {editing ? box('special', 'Special teaching rate') : <span>{PESO}{special}/session</span>}
                 </div>
-                <div className="grid grid-cols-3 gap-2 border-t border-black/40 px-6 py-3">
+                <div className={ROW}>
                     <span>Drawing<br />Painting</span>
-                    <span className="col-span-2 text-base">{PESO}{arts.drawing}/session<br />{PESO}{arts.painting}/session<br />1-on-1 or class, per head</span>
+                    <span className="sm:col-span-2">{PESO}{arts.drawing}/session<br />{PESO}{arts.painting}/session<br /><span className="text-xs text-gray-600">1-on-1 or class, per head</span></span>
                 </div>
-                <div className="grid grid-cols-3 items-center gap-2 border-t border-black/40 px-6 py-3">
-                    <span className="col-span-2">Private / home-based</span>
-                    {editing ? Box({ name: "home" }) : <span>min {PESO}{home}/hr</span>}
+                <div className={ROW}>
+                    <span className="sm:col-span-2">Private / home-based</span>
+                    {editing ? box('home', 'Home-based minimum rate') : <span>min {PESO}{home}/hr</span>}
                 </div>
-                <p className="m-4 rounded-2xl border border-black/60 bg-[#EAF1D1] p-3 text-base">
+                <p className="m-4 rounded-2xl border border-black/30 bg-[#EAF1D1] p-3 text-sm">
                     Private / home-based teaching starts at {PESO}{home}/hr and adds transportation fare, confirmed with the parent before the session.
                 </p>
             </div>
-        </section>
+        </Card>
     );
 }
 
@@ -271,203 +303,241 @@ function InvoiceModal({ payment, onClose }) {
         ['Invoice no.', payment.invoice],
         ['Date', formatDate(payment.date)],
         ['Student', payment.student || '-'],
+        ['Parent', payment.parent || '-'],
         ['Tutor', payment.tutor || '-'],
         ['Service', SERVICE_LABEL[payment.category] + (payment.subject ? DOT + payment.subject : '')],
-        ['Session', payment.session_date ? formatDate(payment.session_date) + DOT + fmtTime(payment.start_time) + ' - ' + fmtTime(payment.end_time) : '-'],
+        ['Session', payment.session_date ? formatDate(payment.session_date) + DOT + fmtTimeRange(payment.start_time, payment.end_time) : '-'],
         ['Rate applied', rateApplied(payment)],
-        ['Status', payment.status],
+        payment.method && ['Payment method', payment.method],
+        payment.reference && ['Reference', payment.reference],
+        payment.paid_at && ['Paid on', fmtDateTime(payment.paid_at)],
+        isRefunded(payment) && ['Refunded on', fmtDateTime(payment.refunded_at) + (payment.refund_reference ? DOT + payment.refund_reference : '')],
     ];
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-            <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl" onClick={(event) => event.stopPropagation()}>
-                <div className="flex items-start justify-between gap-4">
-                    <h3 className="text-2xl" style={FONT_HEAD}>Invoice</h3>
-                    <button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-2 text-2xl leading-none hover:bg-gray-100">&times;</button>
-                </div>
-                <div className="mt-4 space-y-2 rounded-2xl border-[1.5px] border-black bg-[#EAF1D1] p-4 text-sm">
-                    {rows.map(([label, value]) => (
-                        <div key={label} className="flex justify-between gap-4">
-                            <span className="text-gray-700">{label}</span>
-                            <span className="text-right capitalize">{value}</span>
-                        </div>
-                    ))}
-                    <div className="flex justify-between border-t border-black/40 pt-2 text-lg font-bold">
-                        <span>Total</span>
-                        <span>{money(payment.amount)}</span>
+        <>
+            <div id="invoice-print">
+                <ModalHeader title="Invoice" subtitle={'Happy Kid Arts and Tutorials' + DOT + payment.invoice} onClose={onClose} />
+                <div className="space-y-3 px-5 py-5 sm:px-6">
+                    <div className="flex items-center justify-between gap-3">
+                        <PaymentBadge status={payment.status} refunded={isRefunded(payment)} />
+                        <span className="font-display text-2xl font-bold">{moneyExact(payment.amount)}</span>
                     </div>
-                </div>
-                <div className="mt-4 flex justify-end gap-3">
-                    <button type="button" onClick={() => window.print()} className="rounded-full border-[1.5px] border-black bg-[#EAF1D1] px-5 py-2 hover:opacity-80">Print</button>
-                    <button type="button" onClick={onClose} className="rounded-full border-[1.5px] border-black bg-white px-5 py-2 hover:opacity-80">Close</button>
+                    <DetailList rows={rows} />
                 </div>
             </div>
+            <ModalFooter>
+                <Button variant="secondary" onClick={onClose}>Close</Button>
+                <Button variant="soft" icon="download" onClick={() => printPart('invoice')}>Print</Button>
+            </ModalFooter>
+        </>
+    );
+}
+
+// Buttons for one invoice. Each row has its own busy state.
+function InvoiceActions({ payment: p, onView }) {
+    const [busy, setBusy] = useState(null);
+    const [error, setError] = useState('');
+    const pending = p.status === 'pending';
+
+    const details = [
+        ['Student', p.student || '-'],
+        ['Subject', p.subject || '-'],
+        ['Tutor', p.tutor || '-'],
+        ['Amount', moneyExact(p.amount)],
+    ];
+
+    const send = (key, url, data) => {
+        setBusy(key);
+        setError('');
+        router.patch(url, data, {
+            preserveScroll: true,
+            onError: (e) => setError(inlineError(e) || ''),
+            onFinish: () => setBusy(null),
+        });
+    };
+
+    const cashPaid = async () => {
+        const who = await confirmAction({
+            title: 'Record this cash payment?',
+            message: 'Only do this once the cash is in hand. Who received it?',
+            details,
+            choices: [{ label: 'Received by owner', value: 'owner' }, { label: 'Received by tutor', value: 'tutor' }],
+        });
+        if (who) send('cash', route('admin.payments.cash', p.id), { received_by: who });
+    };
+
+    const markPaid = async () => {
+        const yes = await confirmAction({
+            title: 'Mark this payment as paid?',
+            message: 'Only do this after the money has been received. The parent and tutor will be notified.',
+            details,
+            confirmLabel: 'Yes, mark as paid',
+        });
+        if (yes) send('paid', route('admin.payments.mark-paid', p.id), {});
+    };
+
+    return (
+        <div className="space-y-2">
+            <div className="flex flex-wrap gap-2">
+                {pending && (
+                    <>
+                        <Button size="sm" variant="soft" icon="check" busy={busy === 'paid'} busyLabel="Saving..." disabled={busy !== null} onClick={markPaid}>Mark paid</Button>
+                        <Button size="sm" variant="secondary" icon="wallet" busy={busy === 'cash'} busyLabel="Saving..." disabled={busy !== null} onClick={cashPaid}>Cash received</Button>
+                    </>
+                )}
+                <Button size="sm" variant="secondary" icon="receipt" onClick={() => onView(p)}>View invoice</Button>
+            </div>
+            <InlineError message={error} />
         </div>
     );
 }
 
+function matches(p, filter, needle) {
+    const status = isRefunded(p) ? 'refunded' : p.status;
+    if (filter !== 'all' && status !== filter) return false;
+    if (!needle) return true;
+    return [p.student, p.parent, p.tutor, p.invoice, p.subject].join(' ').toLowerCase().includes(needle);
+}
+
 export default function Index({ payments = [], charts, totals = {}, rates, tutors = [], tutorRates = {} }) {
     const [range, setRange] = useState('week');
-    const [invoice, setInvoice] = useState(null);
+    const [invoiceId, setInvoiceId] = useState(null);
+    const [filter, setFilter] = useState('all');
+    const [query, setQuery] = useState('');
     const data = charts[range];
+    const invoice = payments.find((p) => p.id === invoiceId) || null;
 
-    const details = (p) => [
-        ['Student', p.student || '-'],
-        ['Subject', p.subject || '-'],
-        ['Tutor', p.tutor || '-'],
-        ['Amount', '\u20B1' + Number(p.amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })],
-    ];
+    const needle = query.trim().toLowerCase();
+    const shown = payments.filter((p) => matches(p, filter, needle));
+    const pager = usePager(shown, PAGE_SIZE);
+    const unpaidCount = payments.filter((p) => p.status === 'pending').length;
 
-    const cashPaid = async (p) => {
-        const who = await confirmAction({
-            title: 'Record this cash payment?',
-            message: 'Only do this once the cash is in hand. Who received it?',
-            details: details(p),
-            choices: [{ label: 'Received by owner', value: 'owner' }, { label: 'Received by tutor', value: 'tutor' }],
-        });
-        if (!who) return;
-        router.patch(route('admin.payments.cash', p.id), { received_by: who }, {
-            preserveScroll: true,
-            onError: (e) => window.alert(Object.values(e)[0] || 'Could not record the cash payment.'),
-        });
-    };
-
-    const markPaid = async (p) => {
-        const yes = await confirmAction({
-            title: 'Mark this payment as paid?',
-            message: 'Only do this after the money has been received. The parent and tutor will be notified.',
-            details: details(p),
-            confirmLabel: 'Yes, mark as paid',
-        });
-        if (yes) router.patch(route('admin.payments.mark-paid', p.id), {}, { preserveScroll: true });
-    };
+    // Go back to the first page whenever the filter or search changes.
+    const { setPage } = pager;
+    useEffect(() => setPage(0), [filter, needle, setPage]);
 
     return (
         <AuthenticatedLayout
-            header={
-                <div>
-                    <h1 className="text-3xl font-bold text-gray-900" style={FONT_HEAD}>Payments</h1>
-                    <p className="text-lg text-gray-800">Last 30 days{DOT}rates applied from the current rate card</p>
-                </div>
-            }
+            header={<PageHeader title="Payments" subtitle="Invoices, revenue by category and the rate card" />}
         >
             <Head title="Payments" />
-            <style>{`@media print { body * { visibility: hidden; } #revenue-print, #revenue-print * { visibility: visible; } #revenue-print { position: absolute; left: 0; top: 0; width: 100%; border: 1px solid #000; } }`}</style>
+            <style>{PRINT_CSS}</style>
 
-            <div className="space-y-6 px-6 pb-12 pt-6 sm:px-8">
-                <div className="grid gap-6 lg:grid-cols-5">
-                    <section id="revenue-print" className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-white lg:col-span-3">
-                        <div className="hidden print:block border-b border-black/40 px-6 py-3 text-sm">Happy Kid Arts and Tutorials &middot; Revenue report &middot; Printed {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
-                        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-black/40 px-6 py-4">
+            <div className={PAGE}>
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
+                    <Card
+                        id="revenue-print"
+                        className="lg:col-span-3"
+                        title="Revenue by category"
+                        subtitle={'Paid amounts, refunds left out' + DOT + 'last ' + data.labels.length + ' ' + (range === 'week' ? 'weeks' : 'months')}
+                        action={
+                            <div className="flex flex-wrap items-center gap-2 print:hidden">
+                                <Segmented label="Group by" value={range} onChange={setRange} options={[['week', 'By week'], ['month', 'By month']]} />
+                                <Button variant="secondary" size="sm" icon="download" onClick={() => printPart('revenue')}>Print</Button>
+                            </div>
+                        }
+                    >
+                        <p className="mb-2 hidden text-sm print:block">Happy Kid Arts and Tutorials{DOT}Revenue report{DOT}Printed {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+                        <RevenueChart data={data} />
+                        <dl className="mt-4 grid grid-cols-2 gap-4 border-t border-black/20 pt-4">
                             <div>
-                                <h3 className="text-2xl" style={FONT_HEAD}>Revenue by service type</h3>
-                                <p className="text-gray-700">Last {data.labels.length} {range === 'week' ? 'weeks' : 'months'}</p>
-                            </div>
-                            <button type="button" onClick={() => window.print()} className="print:hidden rounded-xl border-[1.5px] border-black bg-white px-4 py-1 hover:opacity-80">Print</button>
-                            <div className="flex gap-2 rounded-2xl border-[1.5px] border-black p-1 print:hidden">
-                                {[{ key: 'week', label: 'By Week' }, { key: 'month', label: 'By Month' }].map((option) => (
-                                    <button
-                                        key={option.key}
-                                        type="button"
-                                        onClick={() => setRange(option.key)}
-                                        className={'rounded-xl border border-black/60 px-3 py-1 text-sm ' + (range === option.key ? 'bg-[#EAF1D1]' : 'bg-white')}
-                                    >
-                                        {option.label}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                        <div className="px-4 py-4">
-                            <RevenueChart data={data} />
-                            <div className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm">
-                                {ORDER.map((key) => (
-                                    <span key={key} className="inline-flex items-center gap-2">
-                                        <span className="h-3 w-3 rounded-full" style={{ backgroundColor: CATEGORY[key].color }} />
-                                        {CATEGORY[key].label}
-                                    </span>
-                                ))}
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-4 border-t border-black/40 px-6 py-4">
-                            <div>
-                                <div className="text-sm uppercase tracking-wide text-gray-700">Collected</div>
-                                <div className="text-xl">{money(totals.collected)}</div>
+                                <dt className="text-xs font-semibold uppercase tracking-wide text-gray-700">Collected, last 30 days</dt>
+                                <dd className="font-display text-xl font-bold">{money(totals.collected)}</dd>
                             </div>
                             <div>
-                                <div className="text-sm uppercase tracking-wide text-gray-700">Pending</div>
-                                <div className="text-xl">{money(totals.pending)}</div>
+                                <dt className="text-xs font-semibold uppercase tracking-wide text-gray-700">Unpaid, all open bookings</dt>
+                                <dd className="font-display text-xl font-bold">{money(totals.pending)}</dd>
                             </div>
-                        </div>
-                    </section>
+                        </dl>
+                    </Card>
 
                     <div className="lg:col-span-2">
                         <RateCard rates={rates} tutors={tutors} tutorRates={tutorRates} />
                     </div>
                 </div>
 
-                <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-white">
-                    <div className="border-b border-black/40 px-6 py-4">
-                        <h3 className="text-2xl" style={FONT_HEAD}>Invoices</h3>
-                        <p className="text-gray-700">{payments.length} {payments.length === 1 ? 'record' : 'records'}</p>
+                <Card
+                    title="Invoices"
+                    subtitle={payments.length + ' ' + (payments.length === 1 ? 'invoice' : 'invoices') + ', all time' + DOT + unpaidCount + ' unpaid'}
+                    bodyClass=""
+                >
+                    <div className="flex flex-col gap-3 border-b border-black/15 px-4 py-3 sm:px-6 md:flex-row md:items-center">
+                        <SearchInput value={query} onChange={setQuery} placeholder="Search student, parent, tutor or invoice no." className="w-full md:max-w-sm" />
+                        <Segmented label="Filter by status" value={filter} onChange={setFilter} options={STATUS_FILTERS} />
                     </div>
-                    {payments.length === 0 ? (
-                        <p className="px-6 py-5 text-gray-800">No payments yet.</p>
+
+                    {shown.length === 0 ? (
+                        <EmptyState icon="receipt" title={payments.length === 0 ? 'No payments yet' : 'No invoices match'}>
+                            {payments.length === 0 ? 'Invoices appear here when parents book sessions.' : 'Try another search or status.'}
+                        </EmptyState>
                     ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[980px] text-left text-sm">
-                                <thead className="bg-[#B3DFDF] text-base">
-                                    <tr>
-                                        <th className="px-6 py-3 font-normal">Student</th>
-                                        <th className="px-3 py-3 font-normal">Service</th>
-                                        <th className="px-3 py-3 font-normal">Description</th>
-                                        <th className="px-3 py-3 font-normal">Rate Applied</th>
-                                        <th className="px-3 py-3 font-normal">Amount</th>
-                                        <th className="px-3 py-3 font-normal">Date</th>
-                                        <th className="px-3 py-3 font-normal">Status</th>
-                                        <th className="px-6 py-3 font-normal">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {payments.map((p) => (
-                                        <tr key={p.id} data-focus={'payment-' + p.id} className="border-t border-black/30 align-top">
-                                            <td className="px-6 py-4">
-                                                <div className="font-semibold">{p.student || '-'}</div>
-                                                <div className="text-xs text-gray-600">{p.invoice}</div>
-                                            </td>
-                                            <td className="px-3 py-4">{SERVICE_LABEL[p.category]}</td>
-                                            <td className="px-3 py-4">{describe(p)}</td>
-                                            <td className="px-3 py-4">{rateApplied(p)}</td>
-                                            <td className="px-3 py-4">{money(p.amount)}</td>
-                                            <td className="px-3 py-4">{formatDate(p.date)}</td>
-                                            <td className="px-3 py-4">
-                                                <span className={'inline-flex rounded-full border border-black/50 px-3 py-0.5 capitalize ' + (STATUS_STYLES[p.status] || 'bg-white')}>
-                                                    {p.status}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex flex-wrap gap-2">
-                                                    {p.status === 'pending' && (
-                                                        <button type="button" onClick={() => markPaid(p)} className="rounded-xl border-[1.5px] border-black bg-[#EAF1D1] px-3 py-1 hover:opacity-80">
-                                                            Mark paid
-                                                        </button>
-                                                    )}
-                                                    <button type="button" onClick={() => setInvoice(p)} className="rounded-xl border-[1.5px] border-black bg-white px-3 py-1 hover:opacity-80">
-                                                        Generate Invoice</button>
-                                                    {p.status === 'pending' && (
-                                                        <button type="button" onClick={() => cashPaid(p)} className="rounded-xl border-[1.5px] border-black bg-white px-3 py-1 hover:opacity-80">Cash received</button>
-                                                    )}
-                                                </div>
-                                            </td>
+                        <>
+                            {/* Phones: one card per invoice */}
+                            <ul className="divide-y divide-black/15 md:hidden">
+                                {pager.rows.map((p) => (
+                                    <li key={p.id} data-focus={'payment-' + p.id} className="space-y-2 px-4 py-4">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <p className="font-semibold">{p.student || '-'}</p>
+                                                <p className="text-xs text-gray-600">{p.invoice}{DOT}{formatDate(p.date)}</p>
+                                            </div>
+                                            <div className="shrink-0 text-right">
+                                                <p className="font-semibold">{money(p.amount)}</p>
+                                                <PaymentBadge status={p.status} refunded={isRefunded(p)} />
+                                            </div>
+                                        </div>
+                                        <p className="text-sm text-gray-700">{SERVICE_LABEL[p.category]}{DOT}{describe(p)}</p>
+                                        <p className="text-xs text-gray-600">Rate applied: {rateApplied(p)}</p>
+                                        <InvoiceActions payment={p} onView={(x) => setInvoiceId(x.id)} />
+                                    </li>
+                                ))}
+                            </ul>
+
+                            {/* Tablets and up: table */}
+                            <div className="hidden overflow-x-auto md:block">
+                                <table className="w-full text-sm">
+                                    <thead className={THEAD}>
+                                        <tr>
+                                            <th className={TH + ' pl-6'}>Student</th>
+                                            <th className={TH}>Service</th>
+                                            <th className={TH + ' hidden xl:table-cell'}>Rate applied</th>
+                                            <th className={TH + ' text-right'}>Amount</th>
+                                            <th className={TH}>Date</th>
+                                            <th className={TH}>Status</th>
+                                            <th className={TH + ' pr-6'}>Actions</th>
                                         </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                                    </thead>
+                                    <tbody className="divide-y divide-black/15">
+                                        {pager.rows.map((p) => (
+                                            <tr key={p.id} data-focus={'payment-' + p.id} className="align-top">
+                                                <td className="px-4 py-3 pl-6">
+                                                    <div className="font-semibold">{p.student || '-'}</div>
+                                                    <div className="text-xs text-gray-600">{p.invoice}</div>
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <div>{SERVICE_LABEL[p.category]}</div>
+                                                    <div className="text-xs text-gray-600">{describe(p)}</div>
+                                                </td>
+                                                <td className="hidden px-4 py-3 xl:table-cell">{rateApplied(p)}</td>
+                                                <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{money(p.amount)}</td>
+                                                <td className="whitespace-nowrap px-4 py-3">{formatDate(p.date)}</td>
+                                                <td className="px-4 py-3"><PaymentBadge status={p.status} refunded={isRefunded(p)} /></td>
+                                                <td className="px-4 py-3 pr-6"><InvoiceActions payment={p} onView={(x) => setInvoiceId(x.id)} /></td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <Pager pager={pager} noun="invoices" />
+                        </>
                     )}
-                </section>
+                </Card>
             </div>
 
-            <InvoiceModal payment={invoice} onClose={() => setInvoice(null)} />
+            <Modal show={invoice !== null} onClose={() => setInvoiceId(null)} maxWidth="md">
+                <InvoiceModal payment={invoice} onClose={() => setInvoiceId(null)} />
+            </Modal>
         </AuthenticatedLayout>
     );
 }

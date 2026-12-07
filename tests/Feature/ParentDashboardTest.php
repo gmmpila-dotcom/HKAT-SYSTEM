@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\Payment;
+use App\Models\ProgressNote;
+use App\Models\SessionPhoto;
 use App\Models\StudentProfile;
 use App\Models\TutoringSession;
 use App\Models\User;
@@ -55,20 +58,20 @@ test('the parent dashboard sidebar gets the newest tutor note with its session p
     $tutor = User::factory()->create(['role' => 'tutor', 'name' => 'Glenn Pila']);
     $session = createDashboardSession($parent, $tutor, 'Wilbert');
 
-    \App\Models\ProgressNote::create([
+    ProgressNote::create([
         'student_profile_id' => $session->student_profile_id,
         'tutor_id' => $tutor->id,
         'note' => 'Older note',
     ]);
     $this->travel(1)->minutes();
-    \App\Models\ProgressNote::create([
+    ProgressNote::create([
         'student_profile_id' => $session->student_profile_id,
         'tutor_id' => $tutor->id,
         'session_id' => $session->id,
         'note' => 'Wilbert wrote a full paragraph.',
     ]);
     foreach (range(1, 4) as $i) {
-        \App\Models\SessionPhoto::create(['session_id' => $session->id, 'tutor_id' => $tutor->id, 'path' => 'session-photos/'.$i.'.jpg']);
+        SessionPhoto::create(['session_id' => $session->id, 'tutor_id' => $tutor->id, 'path' => 'session-photos/'.$i.'.jpg']);
     }
 
     $this->actingAs($parent)->get(route('parent.dashboard'))
@@ -81,4 +84,16 @@ test('the parent dashboard sidebar gets the newest tutor note with its session p
     // Another parent's dashboard doesn't see it.
     $this->actingAs(User::factory()->create(['role' => 'parent']))->get(route('parent.dashboard'))
         ->assertInertia(fn (Assert $page) => $page->where('latestNote', null));
+});
+
+test('the parent dashboard sends each payment amount, tip included, for the balance', function () {
+    $parent = User::factory()->create(['role' => 'parent']);
+    $tutor = User::factory()->create(['role' => 'tutor']);
+    $session = createDashboardSession($parent, $tutor, 'Tipper');
+    $payment = Payment::create(['session_id' => $session->id, 'amount' => 450, 'status' => 'pending']);
+
+    $this->actingAs($parent)->get(route('parent.dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('sessions.0.payment.id', $payment->id)
+            ->where('sessions.0.payment.amount', fn ($amount) => (float) $amount === 450.0));
 });

@@ -49,30 +49,6 @@ class TutorProfileController extends Controller
     }
 
     /**
-     * Display the logged-in tutor's profile form.
-     */
-    public function edit(Request $request): Response
-    {
-        $user = $request->user();
-
-        if ($user->role !== 'tutor') {
-            abort(403, 'Unauthorized action.');
-        }
-
-        // Get the tutor profile, or create a default empty one if it doesn't exist.
-        $profile = $user->tutorProfile ?: $user->tutorProfile()->create([
-            'bio' => '',
-            'specializations' => [],
-            'years_experience' => '',
-        ]);
-
-        return Inertia::render('Tutor/EditProfile', [
-            'profile' => $profile,
-            'status' => session('status'),
-        ]);
-    }
-
-    /**
      * Update the logged-in tutor's profile.
      */
     public function update(Request $request): RedirectResponse
@@ -84,10 +60,10 @@ class TutorProfileController extends Controller
         }
 
         $validated = $request->validate([
-            'bio' => ['nullable', 'string'],
-            'specializations' => ['nullable', 'array'],
-            'specializations.*' => ['string'],
-            'years_experience' => ['nullable', 'string', 'max:255'],
+            'bio' => ['nullable', 'string', 'max:5000'],
+            'specializations' => ['nullable', 'array', 'max:20'],
+            'specializations.*' => ['string', 'max:60'],
+            'years_experience' => ['nullable', 'string', 'max:50'],
         ]);
 
         $profile = $user->tutorProfile ?: $user->tutorProfile()->create();

@@ -3,20 +3,22 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\TutorProfile;
 use App\Models\TutoringSession;
+use App\Models\TutorProfile;
 use App\Models\User;
 use App\Support\RateCalculator;
+use App\Support\SafeWrite;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Support\SafeWrite;
 
 class TutorDirectoryController extends Controller
 {
@@ -58,7 +60,7 @@ class TutorDirectoryController extends Controller
                 substr((string) $s->end_time, 0, 5),
             )), 1));
 
-        $tutors = TutorProfile::with('user:id,name,email')
+        $tutors = TutorProfile::with(['user:id,name,email,phone', 'credentials'])
             ->get()
             ->filter(fn (TutorProfile $p) => $p->user !== null)
             ->map(function (TutorProfile $p) use ($ratings, $students, $weekHours): array {
@@ -67,11 +69,16 @@ class TutorDirectoryController extends Controller
 
                 return [
                     'id' => $p->id,
-                'weekly_hours' => (is_array($p->availability ?? null) ? $p->availability : (json_decode((string) ($p->availability ?? ''), true) ?: [])),
                     'name' => $p->user->name,
                     'email' => $p->user->email,
+                    'phone' => $p->user->phone,
                     'photo' => $p->photo_path,
+                    'bio' => $p->bio,
                     'credential' => $p->credential,
+                    // Certifications, experience, education and awards, so they can be checked before verifying.
+                    'credentials' => $p->credentials->map->toCard()->values(),
+                    // The hours the tutor can teach each day, e.g. ['mon' => ['09:00', '10:00'], ...].
+                    'weekly_availability' => $this->weeklyAvailability($p),
                     'specializations' => $p->specializations ?? [],
                     'categories' => $p->categories ?? [],
                     'years_experience' => $p->years_experience,
@@ -167,7 +174,7 @@ class TutorDirectoryController extends Controller
         $this->ensureAdmin($request);
 
         if (TutoringSession::where('tutor_id', $tutorProfile->user_id)->exists()) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'tutor' => 'This tutor has sessions on record, so they cannot be deleted. Use Remove verification to hide them from booking.',
             ]);
         }
@@ -178,8 +185,8 @@ class TutorDirectoryController extends Controller
                 $tutorProfile->delete();
                 $user?->delete();
             });
-        } catch (\Illuminate\Database\QueryException) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+        } catch (QueryException) {
+            throw ValidationException::withMessages([
                 'tutor' => 'This tutor is linked to other records and cannot be deleted. Use Remove verification instead.',
             ]);
         }
@@ -192,6 +199,20 @@ class TutorDirectoryController extends Controller
         if ($request->user()->role !== 'admin') {
             abort(403);
         }
+    }
+
+    /** @return array<string, array<int, string>> */
+    private function weeklyAvailability(TutorProfile $profile): array
+    {
+        $raw = $profile->getAttributes()['availability'] ?? null;
+        $saved = is_array($raw) ? $raw : (json_decode((string) $raw, true) ?: []);
+
+        $week = [];
+        foreach (['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as $day) {
+            $week[$day] = array_values(array_filter((array) ($saved[$day] ?? []), 'is_string'));
+        }
+
+        return $week;
     }
 
     private function splitList(?string $value): array

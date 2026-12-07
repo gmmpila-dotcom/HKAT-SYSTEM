@@ -6,12 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\TutoringSession;
 use App\Models\User;
 use App\Support\PayrollCalculator;
+use App\Support\SafeWrite;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
-use App\Support\SafeWrite;
 
 class PayrollController extends Controller
 {
@@ -57,9 +58,29 @@ class PayrollController extends Controller
             ];
         })->reject(fn ($t) => $t['owner'])->values();
 
+        // One row per payout (a tutor, a GCash reference, a day), not one per session.
         $history = DB::table('payouts')->join('users', 'users.id', '=', 'payouts.tutor_id')
-            ->orderByDesc('payouts.paid_at')->limit(30)
-            ->get(['users.name', 'payouts.tutor_amount', 'payouts.reference', 'payouts.paid_at']);
+            ->select([
+                'payouts.tutor_id',
+                'users.name',
+                'payouts.reference',
+                DB::raw('date(payouts.paid_at) as paid_on'),
+                DB::raw('max(payouts.paid_at) as paid_at'),
+                DB::raw('sum(payouts.tutor_amount) as total'),
+                DB::raw('count(*) as sessions'),
+            ])
+            ->groupBy('payouts.tutor_id', 'users.name', 'payouts.reference', DB::raw('date(payouts.paid_at)'))
+            ->orderByDesc('paid_at')
+            ->limit(30)
+            ->get()
+            ->map(fn ($row) => [
+                'tutor_id' => $row->tutor_id,
+                'name' => $row->name,
+                'reference' => $row->reference,
+                'paid_at' => $row->paid_at ? Carbon::parse($row->paid_at)->toIso8601String() : null,
+                'total' => round((float) $row->total, 2),
+                'sessions' => (int) $row->sessions,
+            ]);
 
         return Inertia::render('Admin/Payroll/Index', ['tutors' => $tutors, 'history' => $history]);
     }

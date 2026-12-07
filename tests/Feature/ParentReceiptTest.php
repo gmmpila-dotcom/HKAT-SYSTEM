@@ -57,3 +57,16 @@ test('a parent cannot view another parent receipt', function () {
 
     $this->actingAs($other)->get(route('parent.receipts.show', $payment))->assertForbidden();
 });
+test('billing sends the receipt with each paid payment so it can open as a pop-up', function () {
+    $parent = User::factory()->create(['role' => 'parent']);
+    $paid = receiptPayment($parent, 'paid');
+    receiptPayment($parent, 'pending');
+
+    $this->actingAs($parent)
+        ->get(route('parent.billing.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('Parent/Billing/Index')
+            ->where('payments', fn ($rows) => collect($rows)->firstWhere('id', $paid->id)['receipt']['invoice'] === 'INV-'.$paid->created_at->format('Y').'-'.str_pad((string) $paid->id, 4, '0', STR_PAD_LEFT)
+                && collect($rows)->firstWhere('status', 'pending')['receipt'] === null));
+});

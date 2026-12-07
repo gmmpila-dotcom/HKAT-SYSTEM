@@ -3,15 +3,21 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { DatePickerField, TimePickerField } from '@/Components/BookingPickers';
+import Button from '@/Components/Button';
+import Icon from '@/Components/Icon';
+import TutorProfileModal from '@/Components/TutorProfileModal';
+import { fmtTime, money, moneyExact } from '@/utils/format';
+import { BRAND, STUDIO_PLACE } from '@/Pages/Parent/Receipt';
 
-const FONT_HEAD = { fontFamily: "'Playfair Display', Georgia, serif" };
 const PESO = '\u20B1';
+const STUDIO = 'At the ' + BRAND + ' studio, ' + STUDIO_PLACE;
+const RESERVE_NOTE = 'A session is reserved for your child once it is paid. After booking, you pay in Billing.';
 const FIELD = 'mt-1 block w-full rounded-2xl border-[1.5px] border-black bg-white px-4 py-3 text-base focus:border-black focus:ring-0';
 
 const KINDS = [
-    { key: 'academic', label: 'Academic Tutoring', hint: 'Grade 1 - 10, by subjects', category: 'academic' },
-    { key: 'art', label: 'Art Lesson', hint: 'Drawing, Painting', category: 'arts' },
-    { key: 'special', label: 'Special Teaching', hint: 'For children with special needs', category: 'special' },
+    { key: 'academic', label: 'Academic Tutoring', hint: 'Grades 1–10, by subject', category: 'academic', icon: 'book' },
+    { key: 'art', label: 'Art Lesson', hint: 'Drawing, Painting', category: 'arts', icon: 'palette' },
+    { key: 'special', label: 'Special Teaching', hint: 'For children with special needs', category: 'special', icon: 'heart' },
 ];
 
 const ACADEMIC_SUBJECTS = ['Reading', 'Writing', 'Math', 'English', 'Science', 'Filipino', 'MAPEH', 'AP', 'Mandarin Chinese', 'Hokkien'];
@@ -29,7 +35,7 @@ const LAST_END = 21 * 60; // a session must end by 9:00 PM
 
 // Places shown as buttons over the tutor's rate table.
 const PLACES = [
-    { key: 'onsite', label: 'On-site', note: 'At the Happy Kids Art Studio, Gentri. Per hour.' },
+    { key: 'onsite', label: 'On-site', note: STUDIO + '. Per hour.' },
     { key: 'home', label: 'Home based', note: 'Tutor travels to you: at least {home}/hr, plus fare.' },
     { key: 'online', label: 'Online class', note: 'Group class online: \u20B150 less than 1-on-1. Per hour.' },
     { key: 'online_1on1', label: 'Online 1-on-1', note: 'Same as the on-site rate. Per hour.' },
@@ -54,12 +60,39 @@ function todayIso() {
     return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
 }
 
-function fmtTime(value) {
-    if (!value) return '';
-    const [h, m] = String(value).split(':').map(Number);
-    const suffix = h >= 12 ? 'PM' : 'AM';
-    const hour = h % 12 === 0 ? 12 : h % 12;
-    return hour + ':' + String(m).padStart(2, '0') + ' ' + suffix;
+// The form is saved in this browser tab as the parent fills it in, so leaving
+// the page (to add a child, check messages, ...) and coming back keeps it.
+const DRAFT_KEY = 'hkat.bookingDraft';
+const DRAFT_FIELDS = ['student_profile_id', 'tutor_id', 'subject', 'session_type', 'location_type', 'session_date', 'start_time'];
+
+function readDraft(students, tutors) {
+    try {
+        const saved = JSON.parse(window.sessionStorage.getItem(DRAFT_KEY) || 'null');
+        if (!saved || typeof saved.data !== 'object') return null;
+        const data = {};
+        DRAFT_FIELDS.forEach((key) => { data[key] = typeof saved.data[key] === 'string' ? saved.data[key] : ''; });
+        // Drop anything that is no longer valid.
+        if (data.session_date && data.session_date < todayIso()) data.session_date = '';
+        if (data.student_profile_id && !students.some((s) => String(s.id) === data.student_profile_id)) data.student_profile_id = '';
+        if (data.tutor_id && !tutors.some((t) => String(t.id) === data.tutor_id)) data.tutor_id = '';
+        const hasInput = DRAFT_FIELDS.some((key) => data[key] && !['session_type', 'location_type'].includes(key));
+        if (!hasInput) return null;
+        return {
+            kind: ['academic', 'art', 'special'].includes(saved.kind) ? saved.kind : 'academic',
+            length: typeof saved.length === 'string' ? saved.length : '1',
+            data,
+        };
+    } catch {
+        return null;
+    }
+}
+
+function writeDraft(value) {
+    try { window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(value)); } catch { /* private mode */ }
+}
+
+function clearDraft() {
+    try { window.sessionStorage.removeItem(DRAFT_KEY); } catch { /* private mode */ }
 }
 
 function fmtDay(value) {
@@ -68,50 +101,49 @@ function fmtDay(value) {
     return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: '2-digit' });
 }
 
-function money(value) {
-    return PESO + Number(value || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
 function Section({ number, title, children }) {
     return (
         <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF]">
-            <div className="border-b border-black/30 px-6 py-4">
-                <h3 className="text-2xl" style={FONT_HEAD}>{number}. {title}</h3>
+            <div className="flex items-center gap-3 border-b border-black/30 px-4 py-3 sm:px-6 sm:py-4">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#006B6B] text-sm font-bold text-white">{number}</span>
+                <h3 className="font-display text-xl font-bold sm:text-2xl">{title}</h3>
             </div>
-            <div className="p-6">{children}</div>
+            <div className="p-4 sm:p-6">{children}</div>
         </section>
     );
 }
 
 function Label({ children }) {
-    return <span className="block text-lg">{children}</span>;
+    return <span className="block font-semibold">{children}</span>;
 }
 
 function FieldError({ message }) {
-    return message ? <p className="mt-1 text-sm text-red-700">{message}</p> : null;
+    return message ? <p role="alert" className="mt-1 text-sm text-red-700">{message}</p> : null;
 }
 
 function Row({ label, value }) {
     return (
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-start justify-between gap-4">
             <span className="text-gray-800">{label}</span>
-            <span className="text-right">{value}</span>
+            <span className="min-w-0 text-right">{value}</span>
         </div>
     );
 }
-function TutorCard({ tutor, selected, unavailable, busyAt, onSelect }) {
+
+function TutorCard({ tutor, selected, unavailable, busyAt, onSelect, onView }) {
     const initials = tutor.name.split(' ').map((part) => part.charAt(0)).slice(0, 2).join('').toUpperCase();
     const look = unavailable
         ? 'cursor-not-allowed border-dashed border-gray-500 bg-gray-100'
         : selected
-            ? 'cursor-pointer border-black ring-4 ring-[#EAF1D1]'
-            : 'cursor-pointer border-black/60 hover:border-black';
+            ? 'cursor-pointer border-[#006B6B] bg-white ring-4 ring-[#006B6B]/25'
+            : 'cursor-pointer border-black/60 bg-white hover:border-black';
 
     return (
         <div
             role="button"
             tabIndex={unavailable ? -1 : 0}
             aria-disabled={unavailable ? 'true' : 'false'}
+            aria-pressed={selected ? 'true' : 'false'}
             onClick={unavailable ? undefined : onSelect}
             onKeyDown={(event) => {
                 if (!unavailable && (event.key === 'Enter' || event.key === ' ')) {
@@ -119,47 +151,50 @@ function TutorCard({ tutor, selected, unavailable, busyAt, onSelect }) {
                     onSelect();
                 }
             }}
-            className={'relative w-80 shrink-0 rounded-3xl border-[1.5px] p-4 transition ' + (unavailable ? '' : 'bg-white ') + look}
+            className={'relative w-[85vw] max-w-xs shrink-0 snap-start rounded-3xl border-[1.5px] p-4 transition sm:w-80 sm:max-w-none ' + look}
         >
             {unavailable && (
                 <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-gray-600 bg-white px-2.5 py-0.5 text-xs font-bold text-gray-700">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                    <Icon name="clock" className="h-3.5 w-3.5" strokeWidth={2.2} />
                     Unavailable
+                </span>
+            )}
+            {selected && !unavailable && (
+                <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-[#006B6B] px-2.5 py-0.5 text-xs font-bold text-white">
+                    <Icon name="check" className="h-3.5 w-3.5" strokeWidth={2.6} /> Selected
                 </span>
             )}
             <div className="flex items-start gap-3">
                 {tutor.photo ? (
-                    <img src={tutor.photo} alt={tutor.name} className={'h-20 w-20 shrink-0 rounded-xl border border-black/40 object-cover' + (unavailable ? ' opacity-60 grayscale' : '')} />
+                    <img src={tutor.photo} alt={tutor.name} className={'h-16 w-16 shrink-0 rounded-xl border border-black/40 object-cover sm:h-20 sm:w-20' + (unavailable ? ' opacity-60 grayscale' : '')} />
                 ) : (
-                    <div className={'flex h-20 w-20 shrink-0 items-center justify-center rounded-xl text-xl font-bold text-white ' + (unavailable ? 'bg-gray-400' : 'bg-[#006B6B]')}>{initials}</div>
+                    <div className={'flex h-16 w-16 shrink-0 items-center justify-center rounded-xl text-xl font-bold text-white sm:h-20 sm:w-20 ' + (unavailable ? 'bg-gray-400' : 'bg-[#006B6B]')}>{initials}</div>
                 )}
-                <div className={'min-w-0' + (unavailable ? ' pt-6 text-gray-600' : '')}>
-                    <div className="text-xl leading-snug" style={FONT_HEAD}>{teacherName(tutor.name)}</div>
+                <div className={'min-w-0 pt-6' + (unavailable ? ' text-gray-600' : '')}>
+                    <div className="font-display text-lg font-bold leading-snug sm:text-xl">{teacherName(tutor.name)}</div>
                     {tutor.credential && <div className="text-sm text-gray-700">Verified tutor</div>}
-                    <div className="mt-1 text-sm">
-                        {tutor.rating ? '\u2605 ' + tutor.rating + ' (' + tutor.review_count + ')' : 'No reviews yet'}
+                    <div className="mt-1 flex items-center gap-1 text-sm">
+                        {tutor.rating ? (
+                            <><Icon name="star" className="h-4 w-4 fill-current text-[#E8A317]" strokeWidth={1.4} /> {tutor.rating} <span className="text-gray-600">({tutor.review_count})</span></>
+                        ) : 'No reviews yet'}
                     </div>
                 </div>
             </div>
 
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap gap-1.5">
                 {(tutor.subjects || []).slice(0, 6).map((subject) => (
-                    <span key={subject} className={'rounded-full px-3 py-0.5 text-sm ' + (unavailable ? 'bg-gray-200 text-gray-600' : 'bg-[#B3DFDF]')}>{subject}</span>
+                    <span key={subject} className={'rounded-full px-2.5 py-0.5 text-xs ' + (unavailable ? 'bg-gray-200 text-gray-600' : 'bg-[#B3DFDF]')}>{subject}</span>
                 ))}
             </div>
 
-            <div className="mt-4 flex items-center gap-2">
-                <a
-                    href={route('tutors.show', tutor.profile_id)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(event) => event.stopPropagation()}
-                    className={'flex-1 rounded-full border-[1.5px] px-4 py-2 text-center text-sm hover:opacity-80 ' + (unavailable ? 'border-gray-500 bg-white text-gray-700' : 'border-black bg-[#EAF1D1]')}
-                >
-                    View Profile
-                </a>
-                {selected && !unavailable && <span className="rounded-full bg-black px-3 py-1 text-xs text-white">Selected</span>}
-            </div>
+            <button
+                type="button"
+                onClick={(event) => { event.stopPropagation(); onView(); }}
+                onKeyDown={(event) => event.stopPropagation()}
+                className={'mt-4 inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-full border-[1.5px] px-4 py-1.5 text-sm font-semibold transition hover:opacity-80 ' + (unavailable ? 'border-gray-500 bg-white text-gray-700' : 'border-black bg-[#EAF1D1]')}
+            >
+                <Icon name="person" className="h-4 w-4" /> View profile
+            </button>
 
             {tutor.match && !unavailable && <p className="mt-2 text-xs text-gray-700">Matches your subject</p>}
 
@@ -167,23 +202,62 @@ function TutorCard({ tutor, selected, unavailable, busyAt, onSelect }) {
         </div>
     );
 }
+
 export default function Book({ tutors = [], students = [], onlinePaymentsEnabled = false, standardRates = null, prefill = null, childId = null }) {
-    const [kind, setKind] = useState(prefill ? kindOf(prefill.subject) : 'academic');
-    const [length, setLength] = useState(prefill ? String(prefill.hours) : '1');
+    // "Book again" wins over a saved draft; otherwise pick up where the parent left off.
+    const [draft] = useState(() => (prefill ? null : readDraft(students, tutors)));
+    const [restored, setRestored] = useState(Boolean(draft));
+    const [kind, setKind] = useState(prefill ? kindOf(prefill.subject) : draft ? draft.kind : 'academic');
+    const [length, setLength] = useState(prefill ? String(prefill.hours) : draft ? draft.length : '1');
     useEffect(() => { if (kind === 'art') setLength('2'); }, [kind]);
     const [fee, setFee] = useState(null);
     const [busy, setBusy] = useState([]);
+    const [viewing, setViewing] = useState(null); // the tutor whose profile pop-up is open
 
-    const { data, setData, post, errors, processing } = useForm({
-        student_profile_id: prefill ? String(prefill.student_profile_id) : childId ? String(childId) : (students.length === 1 ? String(students[0].id) : ''),
-        tutor_id: prefill ? String(prefill.tutor_id) : '',
-        subject: prefill ? prefill.subject : '',
-        session_type: prefill ? prefill.session_type : '1on1',
-        location_type: prefill ? prefill.location_type : 'onsite',
+    const defaultChild = childId ? String(childId) : (students.length === 1 ? String(students[0].id) : '');
+    const { data, setData, post, errors, processing } = useForm(prefill ? {
+        student_profile_id: String(prefill.student_profile_id),
+        tutor_id: String(prefill.tutor_id),
+        subject: prefill.subject,
+        session_type: prefill.session_type,
+        location_type: prefill.location_type,
         session_date: '',
-        start_time: prefill ? prefill.start_time : '',
+        start_time: prefill.start_time,
+        end_time: '',
+    } : {
+        student_profile_id: childId ? String(childId) : (draft?.data.student_profile_id || defaultChild),
+        tutor_id: draft?.data.tutor_id || '',
+        subject: draft?.data.subject || '',
+        session_type: draft?.data.session_type || '1on1',
+        location_type: draft?.data.location_type || 'onsite',
+        session_date: draft?.data.session_date || '',
+        start_time: draft?.data.start_time || '',
         end_time: '',
     });
+
+    // Save as the parent goes.
+    useEffect(() => {
+        const picked = {};
+        DRAFT_FIELDS.forEach((key) => { picked[key] = String(data[key] ?? ''); });
+        writeDraft({ kind, length, data: picked });
+    }, [kind, length, ...DRAFT_FIELDS.map((key) => data[key])]);
+
+    const startOver = () => {
+        clearDraft();
+        setRestored(false);
+        setKind('academic');
+        setLength('1');
+        setData({
+            student_profile_id: defaultChild,
+            tutor_id: '',
+            subject: '',
+            session_type: '1on1',
+            location_type: 'onsite',
+            session_date: '',
+            start_time: '',
+            end_time: '',
+        });
+    };
 
     // The rate table opens on the place the parent picked, and follows it when it changes.
     const [rateTab, setRateTab] = useState(data.location_type || 'onsite');
@@ -227,7 +301,42 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
     // Available tutors first; tutors who are busy or off at the picked time go last.
     const isUnavailable = (tutor) => busy.includes(Number(tutor.id));
     const orderedTutors = [...eligible.filter((tutor) => !isUnavailable(tutor)), ...eligible.filter(isUnavailable)];
-    const ready = Boolean(data.student_profile_id && data.subject && data.tutor_id && data.session_date && data.start_time) && !busy.includes(Number(data.tutor_id)) && !(subjectKey !== '' && offIds.includes(Number(data.tutor_id)));
+    const tutorBusy = Boolean(data.tutor_id) && busy.includes(Number(data.tutor_id));
+    const tutorOff = Boolean(data.tutor_id) && subjectKey !== '' && offIds.includes(Number(data.tutor_id));
+    // What still has to be done before the booking can be sent, in form order.
+    const missing = [
+        !data.student_profile_id && 'a child',
+        !data.subject && 'a subject',
+        !data.session_date && 'a date',
+        !data.start_time && 'a time',
+        !data.tutor_id && 'a tutor',
+    ].filter(Boolean);
+    const blocker = missing.length > 0
+        ? 'To continue, choose ' + (missing.length === 1 ? missing[0] : missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1]) + '.'
+        : tutorBusy
+            ? 'This tutor is not free at that time. Pick another time or tutor.'
+            : tutorOff
+                ? 'This tutor does not teach ' + data.subject + '. Pick another tutor.'
+                : '';
+    const ready = blocker === '';
+
+    // Prices from the live rate card (Admin > Rates), not typed into this page.
+    const homeMin = standardRates ? Number(standardRates.home_minimum_per_hour) : null;
+    const artPrice = (name) => (standardRates?.arts ? Number(standardRates.arts[name]) : null);
+    const cores = (standardRates?.core_subjects || ['math', 'science', 'english']).map((c) => String(c).toLowerCase());
+    const isCore = (subject) => cores.some((core) => subject.toLowerCase().startsWith(core));
+    const coreLabel = ACADEMIC_SUBJECTS.filter(isCore).join(', ');
+    const regularLabel = 'Other subjects';
+    const homeText = kind === 'art'
+        ? (() => {
+            const subject = String(data.subject).toLowerCase();
+            const draw = artPrice('drawing');
+            const paint = artPrice('painting');
+            if (subject === 'drawing' && draw) return 'Tutor travels to you · Drawing ' + money(draw) + '/session + fare';
+            if (subject === 'painting' && paint) return 'Tutor travels to you · Painting ' + money(paint) + '/session + fare';
+            return draw && paint ? 'Tutor travels to you · Drawing ' + money(draw) + ' / Painting ' + money(paint) + ' per session + fare' : 'Tutor travels to you, plus fare';
+        })()
+        : 'Tutor travels to you' + (homeMin ? ' · min ' + money(homeMin) + '/hr' : '') + ' + fare';
 
     const feeNote = kind === 'art'
         ? 'Flat price per session (about 2 hours), per child.'
@@ -315,58 +424,76 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
 
     const submit = (event) => {
         event.preventDefault();
-        post(route('parent.booking.store'));
+        post(route('parent.booking.store'), { onSuccess: clearDraft });
     };
+    const choice = (active) => 'rounded-2xl border-[1.5px] px-4 py-3 text-left transition ' + (active ? 'border-[#006B6B] bg-[#EAF1D1] ring-2 ring-[#006B6B]/30' : 'border-black bg-white hover:bg-[#FBF4DC]');
+
     return (
         <AuthenticatedLayout
             header={
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900" style={FONT_HEAD}>Book a session</h1>
-                    <p className="text-lg text-gray-800">Your tutor's rate is applied automatically - no surprises at checkout.</p>
+                    <h1 className="font-display text-2xl font-bold text-gray-900">Book a session</h1>
+                    <p className="text-gray-800">Your tutor&rsquo;s rate is applied automatically, so there are no surprises at checkout.</p>
                 </div>
             }
         >
             <Head title="Book a Session" />
 
-            <form onSubmit={submit} className="space-y-6 px-6 pb-12 pt-6 sm:px-8">
+            <form onSubmit={submit} className="space-y-6 px-4 pb-12 pt-6 sm:px-6 lg:px-8">
                 {prefill && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border-[1.5px] border-black bg-[#FDE08A] p-4">
-                        <div>
-                            <p className="text-lg font-semibold">Filled in from your last booking</p>
-                            <p>
-                                {prefill.subject}{prefill.tutor_name ? ' with ' + teacherName(prefill.tutor_name) : ''}. Pick a new date to continue. You can still change anything.
-                            </p>
+                        <div className="flex items-start gap-3">
+                            <Icon name="refresh" className="mt-0.5 h-5 w-5 shrink-0" />
+                            <div>
+                                <p className="font-semibold">Filled in from your last booking</p>
+                                <p className="text-sm">
+                                    {prefill.subject}{prefill.tutor_name ? ' with ' + teacherName(prefill.tutor_name) : ''}. Pick a new date to continue. You can still change anything.
+                                </p>
+                            </div>
                         </div>
-                        <Link href={route('parent.booking.create')} className="underline">Clear and start over</Link>
+                        <Button variant="secondary" size="sm" href={route('parent.booking.create')} onClick={clearDraft}>Clear and start over</Button>
+                    </div>
+                )}
+                {restored && !prefill && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#006B6B]/30 bg-[#EAF1D1] px-4 py-3">
+                        <p className="flex items-start gap-2 text-sm">
+                            <Icon name="refresh" className="mt-0.5 h-4 w-4 shrink-0 text-[#006B6B]" />
+                            <span><b>We kept what you picked earlier.</b> Carry on, or clear the form.</span>
+                        </p>
+                        <Button variant="secondary" size="sm" onClick={startOver}>Clear and start over</Button>
                     </div>
                 )}
                 {students.length === 0 && (
-                    <div className="rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-4 text-sm">
-                        You have no children on your account yet.{' '}
-                        <Link href={route('parent.profile.edit')} className="font-semibold underline">
-                            Add a student profile first.
-                        </Link>
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border-[1.5px] border-black bg-[#EAF1D1] p-4">
+                        <p className="flex items-center gap-2"><Icon name="child" className="h-5 w-5 text-[#006B6B]" /> You have no children on your account yet.</p>
+                        <Button size="sm" icon="plus" href={route('parent.children.index')}>Add a child first</Button>
                     </div>
                 )}
 
                 <Section number="1" title="What kind of session?">
-                    <div className="grid gap-4 md:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
                         {KINDS.map((item) => (
                             <button
                                 key={item.key}
                                 type="button"
+                                aria-pressed={kind === item.key ? 'true' : 'false'}
                                 onClick={() => chooseKind(item.key)}
-                                className={'rounded-3xl border-[1.5px] border-black px-4 py-5 text-center transition ' + (kind === item.key ? 'bg-[#EAF1D1] shadow-md' : 'bg-white hover:bg-white/70')}
+                                className={choice(kind === item.key) + ' flex items-center gap-3 sm:flex-col sm:py-5 sm:text-center'}
                             >
-                                <span className="block text-xl">{item.label}</span>
-                                <span className="block text-sm text-gray-700">{item.hint}</span>
+                                <span className={'flex h-11 w-11 shrink-0 items-center justify-center rounded-full ' + (kind === item.key ? 'bg-[#006B6B] text-white' : 'bg-[#B3DFDF] text-[#006B6B]')}>
+                                    <Icon name={item.icon} className="h-6 w-6" />
+                                </span>
+                                <span className="min-w-0">
+                                    <span className="block font-display text-lg font-bold">{item.label}</span>
+                                    <span className="block text-sm text-gray-700">{item.hint}</span>
+                                </span>
                             </button>
                         ))}
                     </div>
                 </Section>
 
                 <Section number="2" title="Details">
-                    <div className="grid gap-6 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                         <div>
                             <label className="block">
                                 <Label>Child</Label>
@@ -382,14 +509,14 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
 
                         <div>
                             <Label>Grade level</Label>
-                            <div className={FIELD}>{student ? student.grade_level : '-'}</div>
+                            <div className={FIELD + ' bg-white/60 text-gray-700'}>{student ? student.grade_level : '-'}</div>
                         </div>
 
                         <div>
                             {kind === 'special' ? (
                                 <>
                                     <Label>Subject</Label>
-                                    <div className={FIELD}>Special Teaching</div>
+                                    <div className={FIELD + ' bg-white/60 text-gray-700'}>Special Teaching</div>
                                 </>
                             ) : (
                                 <label className="block">
@@ -408,7 +535,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                         <label className="block">
                             <Label>Session length</Label>
                             {lilyOnly && <div className={FIELD}>10 hours (full program)</div>}
-                        <select className={FIELD + (lilyOnly ? ' hidden' : '')} value={length} onChange={(e) => setLength(e.target.value)}>
+                            <select className={FIELD + (lilyOnly ? ' hidden' : '')} value={length} onChange={(e) => setLength(e.target.value)}>
                                 {(kind === 'art' ? [{ value: '2', label: '2 hours (fixed)' }] : LENGTHS.some((item) => item.value === length) ? LENGTHS : [...LENGTHS, { value: length, label: length + ' hours' }]).map((item) => (
                                     <option key={item.value} value={item.value}>{item.label}</option>
                                 ))}
@@ -419,47 +546,58 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                     {kind === 'art' && (
                         <div className="mt-6">
                             <Label>Lesson format</Label>
-                            <div className="mt-1 flex gap-3">
+                            <div className="mt-1 flex flex-wrap gap-3">
                                 {[{ key: '1on1', label: '1-on-1' }, { key: 'class', label: 'Class' }].map((option) => (
                                     <button
                                         key={option.key}
                                         type="button"
+                                        aria-pressed={data.session_type === option.key ? 'true' : 'false'}
                                         onClick={() => setData('session_type', option.key)}
-                                        className={'rounded-full border-[1.5px] border-black px-6 py-2 ' + (data.session_type === option.key ? 'bg-[#EAF1D1] shadow-md' : 'bg-white')}
+                                        className={'min-h-[42px] rounded-full border-[1.5px] px-6 py-2 font-semibold ' + (data.session_type === option.key ? 'border-[#006B6B] bg-[#006B6B] text-white' : 'border-black bg-white hover:bg-[#FBF4DC]')}
                                     >
                                         {option.label}
                                     </button>
                                 ))}
                             </div>
+                            <FieldError message={errors.session_type} />
                         </div>
                     )}
 
                     <div className="mt-6">
                         <Label>Session location</Label>
-                        <div className={'grid gap-3 ' + (kind === 'academic' ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-2') + (onlyOnline ? ' sm:!grid-cols-1' : '')}>
+                        <div className={'mt-1 grid gap-3 ' + (kind === 'academic' ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-2') + (onlyOnline ? ' sm:!grid-cols-1' : '')}>
                             {[
-                                { key: 'onsite', title: 'On-site', text: 'At the Happy Kids Art Studio, Gentri' },
-                                { key: 'home', title: 'Home based', text: kind === 'art' ? ('Tutor travels to you - ' + (String(data.subject).toLowerCase() === 'drawing' ? 'Drawing ' + PESO + '1,200/session' : String(data.subject).toLowerCase() === 'painting' ? 'Painting ' + PESO + '1,500/session' : 'Drawing ' + PESO + '1,200 / Painting ' + PESO + '1,500 per session') + ' + fare') : ('Tutor travels to you - min ' + PESO + '350/hr + fare') },
-        ...(kind === 'academic' ? [{ key: 'online', title: 'Online class', text: PESO + '50 less than 1-on-1' }, { key: 'online_1on1', title: 'Online 1-on-1', text: 'Same as the tutor grade rate' }] : []),
-                            ].filter((option) => !onlyOnline || option.key === 'online').map((option) => (onlyOnline && progPick ? { ...option, text: PESO + Number(progPick.price).toLocaleString('en-PH') + ' per ' + progPick.hours + '-hour program' } : option)).map((option) => (
+                                { key: 'onsite', title: 'On-site', text: STUDIO, icon: 'home' },
+                                { key: 'home', title: 'Home based', text: homeText, icon: 'pin' },
+                                ...(kind === 'academic' ? [
+                                    { key: 'online', title: 'Online class', text: PESO + '50 less than 1-on-1', icon: 'users' },
+                                    { key: 'online_1on1', title: 'Online 1-on-1', text: 'Same as the tutor grade rate', icon: 'video' },
+                                ] : []),
+                            ].filter((option) => !onlyOnline || option.key === 'online').map((option) => (onlyOnline && progPick ? { ...option, text: money(progPick.price) + ' per ' + progPick.hours + '-hour program' } : option)).map((option) => (
                                 <button
                                     key={option.key}
                                     type="button"
+                                    aria-pressed={data.location_type === option.key ? 'true' : 'false'}
                                     onClick={() => setData('location_type', option.key)}
-                                    className={'rounded-2xl border-[1.5px] border-black px-4 py-3 text-left ' + (data.location_type === option.key ? 'bg-[#EAF1D1] shadow-md' : 'bg-white')}
+                                    className={choice(data.location_type === option.key) + ' flex items-start gap-3'}
                                 >
-                                    <span className="block text-lg">{option.title}</span>
-                                    <span className="block text-sm text-gray-700">{option.text}</span>
+                                    <Icon name={option.icon} className={'mt-0.5 h-5 w-5 shrink-0 ' + (data.location_type === option.key ? 'text-[#006B6B]' : 'text-gray-600')} />
+                                    <span className="min-w-0">
+                                        <span className="block font-semibold">{option.title}</span>
+                                        <span className="block text-sm text-gray-700">{option.text}</span>
+                                    </span>
                                 </button>
                             ))}
                         </div>
+                        <FieldError message={errors.location_type} />
                     </div>
                 </Section>
 
+
                 <Section number="3" title="Preferred date and time">
-                    <div className="grid gap-6 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                         <div>
-                            <label htmlFor="session-date" className="block text-lg">Date</label>
+                            <label htmlFor="session-date" className="block font-semibold">Date</label>
                             <DatePickerField
                                 id="session-date"
                                 value={data.session_date}
@@ -471,7 +609,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                             <FieldError message={errors.session_date} />
                         </div>
                         <div>
-                            <label htmlFor="session-time" className="block text-lg">Time slot</label>
+                            <label htmlFor="session-time" className="block font-semibold">Time slot</label>
                             <TimePickerField
                                 id="session-time"
                                 value={data.start_time}
@@ -489,7 +627,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                     {eligible.length === 0 ? (
                         <p className="text-gray-800">No tutor teaches this subject yet.</p>
                     ) : (
-                        <div className="flex gap-4 overflow-x-auto pb-2">
+                        <div className="-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-3 pt-1">
                             {orderedTutors.map((tutor) => (
                                 <TutorCard
                                     key={tutor.id}
@@ -498,23 +636,32 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                                     unavailable={busy.includes(Number(tutor.id))}
                                     busyAt={fmtTime(data.start_time)}
                                     onSelect={() => setData('tutor_id', String(tutor.id))}
+                                    onView={() => setViewing(tutor)}
                                 />
                             ))}
                         </div>
                     )}
                     <FieldError message={errors.tutor_id} />
+                    <TutorProfileModal
+                        profileId={viewing?.profile_id}
+                        onClose={() => setViewing(null)}
+                        chosen={Boolean(viewing) && String(data.tutor_id) === String(viewing.id)}
+                        chooseDisabled={Boolean(viewing) && busy.includes(Number(viewing.id))}
+                        onChoose={() => { setData('tutor_id', String(viewing.id)); setViewing(null); }}
+                    />
                 </Section>
 
-                <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF] p-6">
-                    <div className="space-y-2 text-lg">
+                <section className="overflow-hidden rounded-3xl border-[1.5px] border-black bg-[#B3DFDF] p-4 sm:p-6">
+                    <h3 className="mb-3 font-display text-xl font-bold sm:text-2xl">Summary</h3>
+                    <div className="space-y-2 rounded-2xl border border-black/30 bg-white p-4 sm:text-lg">
                         <Row label="Tutor" value={selectedTutor ? teacherName(selectedTutor.name) : '-'} />
                         <Row
                             label="Session"
-                            value={data.session_date && data.start_time ? fmtDay(data.session_date) + ' - ' + fmtTime(data.start_time) + ' to ' + fmtTime(endTime) : '-'}
+                            value={data.session_date && data.start_time ? fmtDay(data.session_date) + ' · ' + fmtTime(data.start_time) + ' – ' + fmtTime(endTime) : '-'}
                         />
                         <Row label="Subject" value={data.subject || '-'} />
                         <hr className="border-black/30" />
-                        <Row label="Session fee" value={fee !== null ? money(fee) : '-'} />
+                        <Row label={<span className="font-semibold text-gray-900">Session fee</span>} value={<span className="font-display text-xl font-bold">{fee !== null ? moneyExact(fee) : '-'}</span>} />
                     </div>
 
                     {feeNote && <p className="mt-3 text-sm text-gray-800">{feeNote}</p>}
@@ -526,7 +673,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                     if (custom.program) {
                         return (
                             <div className="mt-4 rounded-2xl border border-black bg-[#EAF1D1] p-4 text-sm">
-                                <div className="mb-2 text-lg font-semibold">Rates for {teacherName(selectedTutor.name)}</div>
+                                <div className="mb-2 font-display text-lg font-bold">Rates for {teacherName(selectedTutor.name)}</div>
                                 {Object.entries(custom.program).map(([name, p]) => (
                                     <div key={name} className="flex justify-between border-t border-black/30 py-1">
                                         <span>{name}</span>
@@ -546,7 +693,7 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                     const home = custom.home !== undefined && custom.home !== null ? custom.home : std.home_minimum_per_hour;
                     return (
                         <div className="mt-4 rounded-2xl border border-black bg-[#EAF1D1] p-4 text-sm">
-                            <div className="mb-2 text-lg font-semibold">Rates for {teacherName(selectedTutor.name)}</div>
+                            <div className="mb-2 font-display text-lg font-bold">Rates for {teacherName(selectedTutor.name)}</div>
                             {academic && (() => {
                                 const grade = student ? (Number((String(student.grade_level).match(/\d+/) || [])[0]) || 1) : null;
                                 const childBand = grade === null ? null : (std.bands.find((band) => grade >= band.min && grade <= band.max) || (grade < std.bands[0].min ? std.bands[0] : std.bands[std.bands.length - 1]));
@@ -578,15 +725,15 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                                                     onClick={() => setRateTab(place.key)}
                                                     className={'rounded-full border px-3 py-1 text-sm ' + (rateTab === place.key ? 'border-[#006B6B] bg-[#006B6B] text-white' : 'border-black bg-white hover:bg-white/70')}
                                                 >
-                                                    {place.label}{place.key === data.location_type ? ' \u2713' : ''}
+                                                    <span className="inline-flex items-center gap-1">{place.label}{place.key === data.location_type && <Icon name="check" className="h-3.5 w-3.5" strokeWidth={2.6} />}</span>
                                                 </button>
                                             ))}
                                         </div>
                                         <div role="tabpanel">
                                             <div className="grid grid-cols-3 gap-2 px-2 pb-1 text-xs font-semibold text-gray-700">
                                                 <span>Grade</span>
-                                                <span className="text-right">Reading, Writing, Filipino, MAPEH, AP</span>
-                                                <span className="text-right">Math, Science, English</span>
+                                                <span className="text-right">{regularLabel}</span>
+                                                <span className="text-right">{coreLabel}</span>
                                             </div>
                                             {std.bands.map((band) => {
                                                 const mine = childBand && band.min === childBand.min;
@@ -614,15 +761,26 @@ export default function Book({ tutors = [], students = [], onlinePaymentsEnabled
                     );
                 })()}
 
-                    <p className="mt-6 text-lg">Payment is required to confirm the session. Tutoring starts once payment clears.</p>
+                    <p className="mt-5 flex items-start gap-2 text-sm text-gray-800 sm:text-base">
+                        <Icon name="lock" className="mt-0.5 h-4 w-4 shrink-0" /> {RESERVE_NOTE}
+                    </p>
 
-                    <button
+                    <Button
                         type="submit"
-                        disabled={!ready || processing}
-                        className="mt-4 w-full rounded-full border-[1.5px] border-black bg-[#EAF1D1] py-3 text-xl hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+                        size="lg"
+                        icon={onlinePaymentsEnabled ? 'card' : 'calendarPlus'}
+                        disabled={!ready}
+                        busy={processing}
+                        busyLabel="Booking..."
+                        className="mt-4 w-full"
                     >
-                        {processing ? 'Booking...' : onlinePaymentsEnabled ? 'Confirm and Pay' : 'Confirm booking'}
-                    </button>
+                        {onlinePaymentsEnabled ? 'Book and continue to payment' : 'Book this session'}
+                    </Button>
+                    {blocker && !processing && (
+                        <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-sm text-gray-800" aria-live="polite">
+                            <Icon name="info" className="h-4 w-4 shrink-0 text-[#006B6B]" /> {blocker}
+                        </p>
+                    )}
                 </section>
             </form>
         </AuthenticatedLayout>

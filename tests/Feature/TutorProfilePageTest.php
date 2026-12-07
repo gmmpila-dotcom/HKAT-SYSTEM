@@ -79,3 +79,42 @@ test('only tutors can open the tutor profile page', function () {
 
     $this->actingAs($parent)->get(route('tutor.profile.edit'))->assertForbidden();
 });
+test('a tutor can upload a profile photo, which replaces and deletes the old one', function () {
+    $tutor = profileTestTutor();
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+
+    $this->actingAs($tutor)
+        ->post(route('tutor.photo.update'), ['photo' => UploadedFile::fake()->createWithContent('me.png', $png)])
+        ->assertRedirect(route('tutor.profile.edit'))
+        ->assertSessionHasNoErrors();
+
+    $first = TutorProfile::where('user_id', $tutor->id)->value('photo_path');
+    expect($first)->toStartWith('/images/tutors/');
+    expect(file_exists(public_path(ltrim($first, '/'))))->toBeTrue();
+
+    $this->actingAs($tutor)
+        ->post(route('tutor.photo.update'), ['photo' => UploadedFile::fake()->createWithContent('me2.png', $png)])
+        ->assertSessionHasNoErrors();
+
+    $second = TutorProfile::where('user_id', $tutor->id)->value('photo_path');
+    expect($second)->not->toBe($first);
+    expect(file_exists(public_path(ltrim($first, '/'))))->toBeFalse();
+
+    $this->actingAs($tutor)->get(route('tutor.profile.edit'))
+        ->assertInertia(fn ($page) => $page->where('profile.photo', $second));
+
+    @unlink(public_path(ltrim($second, '/')));
+});
+
+test('a profile photo must be an image, and only tutors can upload one', function () {
+    $tutor = profileTestTutor();
+
+    $this->actingAs($tutor)
+        ->post(route('tutor.photo.update'), ['photo' => UploadedFile::fake()->create('cv.pdf', 100, 'application/pdf')])
+        ->assertSessionHasErrors('photo');
+    expect(TutorProfile::where('user_id', $tutor->id)->value('photo_path'))->toBeNull();
+
+    $this->actingAs(User::factory()->create(['role' => 'parent']))
+        ->post(route('tutor.photo.update'), ['photo' => UploadedFile::fake()->create('x.png', 10, 'image/png')])
+        ->assertForbidden();
+});

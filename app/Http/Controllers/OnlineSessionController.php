@@ -43,12 +43,14 @@ class OnlineSessionController extends Controller
             return back()->withErrors(['session' => 'The time for this class has passed.']);
         }
 
-        if (! $session->started_at) {
+        $isStaff = in_array($user->role, ['tutor', 'admin'], true);
+
+        // Only the tutor (or an admin) opening the room starts the class. A parent
+        // who arrives early waits in the room without marking the session as live.
+        if ($isStaff && ! $session->started_at) {
             DB::table('tutoring_sessions')->where('id', $session->id)->update(['started_at' => now(), 'updated_at' => now()]);
             $session->refresh();
         }
-
-        $isStaff = in_array($user->role, ['tutor', 'admin'], true);
 
         return Inertia::render('Online/Room', [
             'room' => [
@@ -61,7 +63,6 @@ class OnlineSessionController extends Controller
                 'start' => substr((string) $session->start_time, 0, 5),
                 'end' => substr((string) $session->end_time, 0, 5),
                 'started_at' => $session->started_at?->toIso8601String(),
-                'ended_at' => null,
                 'can_end' => $isStaff,
                 'me' => $user->name,
             ],
@@ -86,12 +87,14 @@ class OnlineSessionController extends Controller
             DB::table('tutoring_sessions')->where('id', $session->id)->update(['ended_at' => now(), 'status' => 'completed', 'updated_at' => now()]);
         }
 
-        $home = match ($user->role) {
-            'admin' => url('/admin/dashboard'),
-            default => route('tutor.dashboard'),
-        };
+        if ($user->role === 'admin') {
+            return redirect()->route('admin.dashboard')->with('status', 'Online class ended.');
+        }
 
-        return redirect($home)->with('status', 'Online class ended.');
+        // Opens the wrap-up panel on the tutor dashboard, same as ending an on-site session.
+        return redirect()->route('tutor.dashboard')
+            ->with('status', 'Online class ended.')
+            ->with('wrapUp', $session->id);
     }
 
     private function authorizeUser($user, TutoringSession $session): void

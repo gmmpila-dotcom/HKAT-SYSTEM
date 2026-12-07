@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\TutorProfile;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -28,10 +29,10 @@ class PublicTutorController extends Controller
             return redirect()->route('tutor.dashboard');
         }
 
-        return redirect('/parent/book');
+        return redirect()->route('parent.booking.create');
     }
 
-    public function show(Request $request, TutorProfile $tutorProfile): Response|RedirectResponse
+    public function show(Request $request, TutorProfile $tutorProfile): Response|RedirectResponse|JsonResponse
     {
         $user = $request->user();
 
@@ -60,21 +61,33 @@ class PublicTutorController extends Controller
                 'created_at' => $review->created_at,
             ]);
 
-        return Inertia::render('TutorProfile', [
-            'tutor' => [
-                'id' => $tutorProfile->id,
-                'name' => $tutorProfile->user->name,
-                'photo' => $tutorProfile->photo_path,
-                'bio' => $tutorProfile->bio,
-                'subjects' => $tutorProfile->specializations ?? [],
-                'categories' => $tutorProfile->categories ?? [],
-                'availability' => $this->week($tutorProfile->availability),
-                'portfolio' => $this->list($tutorProfile->portfolio),
-                'reviews' => $reviews,
-                'review_count' => $reviews->count(),
-                'average_rating' => round((float) $reviews->avg('rating'), 2),
-            ],
-        ]);
+        // Certifications and experience stay private to the tutor and the studio,
+        // so only an admin viewing the profile gets them (parents don't).
+        $studioOnly = $user->role === 'admin' ? [
+            'credentials' => $tutorProfile->credentials()->get()->map->toCard()->values(),
+            'years_experience' => $tutorProfile->years_experience,
+        ] : [];
+
+        $tutor = $studioOnly + [
+            'id' => $tutorProfile->id,
+            'name' => $tutorProfile->user->name,
+            'photo' => $tutorProfile->photo_path,
+            'bio' => $tutorProfile->bio,
+            'subjects' => $tutorProfile->specializations ?? [],
+            'categories' => $tutorProfile->categories ?? [],
+            'availability' => $this->week($tutorProfile->availability),
+            'portfolio' => $this->list($tutorProfile->portfolio),
+            'reviews' => $reviews,
+            'review_count' => $reviews->count(),
+            'average_rating' => round((float) $reviews->avg('rating'), 2),
+        ];
+
+        // The booking page opens the profile in a pop-up and asks for plain JSON.
+        if ($request->wantsJson()) {
+            return response()->json(['tutor' => $tutor]);
+        }
+
+        return Inertia::render('TutorProfile', ['tutor' => $tutor]);
     }
 
     private function list($raw): array
