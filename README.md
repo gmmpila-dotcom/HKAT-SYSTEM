@@ -5,14 +5,6 @@ Parents book and pay for their children's tutoring and arts sessions, tutors run
 (on-site or online), and the admin confirms sessions, assigns tutors, records payments, pays
 tutors and reads reports.
 
-## Team
-
-| Member | Demo role |
-|---|---|
-| Glenn | Admin |
-| Mari | Parent |
-| Precious | Tutor |
-
 ## Features
 
 **Parents**
@@ -139,12 +131,3 @@ HTTPS address for the webhook, because PayMongo can't reach a laptop running `ph
 ```bash
 php artisan test
 ```
-
-## Making the submission ZIP
-
-```bash
-git archive --format=zip -o GroupName_ProjectTitle.zip HEAD
-```
-
-This packs the committed project files only, so `.env`, `vendor/`, `node_modules/` and the
-database file stay out.
